@@ -1189,6 +1189,12 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   supplement marker to the Illness & gut chart only, so it structurally can't
   appear elsewhere anymore. The underlying duplicate rows are still there.
 - 🟦 **phone19** — phone report on **G-15** (checklist above). No schema change.
+- 🔶 **share1** — how to let other people use the app. Plan written 2026-12-03 by
+  hTA 14 in `docs/SHARING-PLAN.md`; that file is local and not committed, because the
+  repo is public and the plan names his own metrics. Recommended: (b) first-run
+  setup + one-tap Dropbox on a shared app key, and (c) a separate "stable" build on
+  a *different origin*, with (e) capped keys as an option. Nothing built. Waiting on
+  his answers to §5 of the plan.
 - 🔶 **scripts1** — `scripts/` (the Nextcloud calendar-sync script from hTA 10,
   2026-07-31) has never been committed. Checked 2026-10-31: placeholders only, no
   secrets. The repo is **public**, so committing it publishes it. Commit it, or add
