@@ -2,7 +2,7 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-10-31 (master session set up; last feature work G-15, 2026-10-30)_
+_Last updated: 2026-12-03 (old hTA sessions archived, master in its own sidebar section; last feature work G-15, 2026-10-30)_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
@@ -11,7 +11,8 @@ Live: https://leunammih.github.io/health-tracker/ — pushing to `main` auto-dep
 
 ## Master session
 Since 2026-10-31 the project has one long-lived hub: **📱👑 hTA MASTER — Health Tracker**
-(Code tab, pinned, filed under *APPS & Addons*). Every new ask for the app starts there.
+(Code tab, in its own sidebar section **📱👑 Health Tracker (hTA)**). Every new ask for the
+app starts there.
 
 - **`git pull` first, every time.** G-10 to G-15 (2026-10-14 → 10-30) were built and
   pushed from outside the local checkout, which sat seven commits behind until
@@ -19,14 +20,19 @@ Since 2026-10-31 the project has one long-lived hub: **📱👑 hTA MASTER — H
 - **Small fixes and the next feature iteration run in the master itself**, using the loop
   under "How these sessions run" (build → verify → push → phone checklist → wait).
 - **Big, separable pieces** (a new phase, a research spike, a data-cleanup job) get their
-  own side session started *from* the master, titled `📱 hTA <n> <topic>` (next free
-  number: **14**), filed under *APPS & Addons*. When it reports back, the master checks the
-  diff and the deploy, then updates this file and the open markers.
+  own side session started *from* the master (`start_session`), titled
+  `📱 hTA <n> <topic>` (next free number: **14**). Only sessions started this way nest
+  under the master in the sidebar; the app can't re-parent an existing session. When
+  it reports back, the master checks the diff and the deploy, then updates this file
+  and the open markers.
 - **One writer on `main` at a time.** A side session that writes code runs in its own
   worktree, or waits until the master's current iteration is pushed.
 - **Every master turn that changes something ends** with this file updated, committed and
   pushed — so a fresh session (or a cleared master) can pick up from here alone.
-- Older `hTA` sessions (11b, 12, 13) are finished work; their results are recorded below.
+- All 19 older hTA sessions (hTA 1 → 13, 2026-07-11 → 08-21) are archived as of
+  2026-12-03; their results are recorded below. Archived sessions can't be filed into a
+  sidebar section, so they stay under *APPS & Addons* in the Archived list. G-10 to G-15
+  left no local session (they were built in the cloud).
 
 ## Done ✅
 - **Phase A** — storage-location panel, Log Q&A improvements, meal inline editing, delayed soreness.
