@@ -1230,14 +1230,16 @@ one new table, nothing existing changed._
    check-in · work & growth"** sits directly **above Sleep**. Before 21:00 the top
    right says "from 21:00". If you logged Meditation or Breath work today on their
    sliders, those two are already ticked with your minutes.
-4. **Fill it in.** Tap **6h** → reads "6 h"; tap **+** → "6,5 h"; or type **7,5** in
-   the box. Tap **Facilitation skills** → turns orange with a "min" box (type 60, or
+4. **Fill it in.** Tap **6h** → reads "6 h"; tap **+** → "6,5 h" (6.5 on an
+   English-language phone); or type **7,5** in the box. Tap **Facilitation skills** → turns orange with a "min" box (type 60, or
    leave it empty). Type a line under "What grew today?". **Save check-in** →
    "✓ Saved", top right "✓ checked in". Leave Log and come back → all still there.
-5. **Same minutes, two places (new).** Tick **Meditation**, type 20, Save → scroll
-   to your Breath & Awareness sliders → Meditation shows **20 min**. Move that
-   slider to 25 and Save → the check-in card above now shows **25**. Failure: the
-   two disagree.
+5. **Same minutes, two places (new).** If **Meditation** isn't ticked yet, tick it;
+   put **20** in its min box (replacing what's there), Save → scroll to your Breath
+   & Awareness sliders → Meditation shows **20 min**. Move that slider to 25 and
+   Save → the check-in card above now shows **25**. Failure: the two disagree.
+   Note: un-ticking Breath or Meditation on the card also clears that day's slider
+   value — they are one number.
 6. **21:00 prompt (new).** After 21:00, with today's check-in still empty: top of
    Log shows **🌙 Evening check-in**; tap it → page scrolls to the card, outlined,
    "🌙 time to check in". Save → banner gone. (Between midnight and 04:00 with
@@ -1258,6 +1260,9 @@ one new table, nothing existing changed._
    green line = practices per day; under it "Worked N days, X h on average ·
    Practice days: …". Tap a day → jumps to that day's check-in on Log. ⇄ moves
    either line onto another chart, like the others.
+10. **Sync (new table).** After saving a check-in, the badge top right shows a
+    fresh sync; on your other device (laptop) the same check-in appears after it
+    pulls. Failure: the other device shows an empty card for that day.
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
@@ -1442,8 +1447,18 @@ G-16 (2026-12-04, hTA 16): evening check-in for hours worked + growth practices,
 above Sleep on Log; 21:00 banner + calendar-alarm reminder; Work & growth in
 Insights. Details under Done → G-16.
 
-Possible follow-up once there are a few weeks of check-ins: a lagged view (work
-hours on day N vs. energy / soreness on N+1…N+3) for the new open question.
+Possible follow-ups once there are a few weeks of check-ins:
+- The **Patterns** tab doesn't see the check-in yet — `InterpretationTab.tsx` lists
+  its tables explicitly and `growth_checkins` isn't among them, so a Patterns run
+  won't weigh work hours or practices.
+- A lagged view (work hours on day N vs. energy / soreness on N+1…N+3) for the new
+  open question.
+
+Observed 2026-12-04, not diagnosed: the Dropbox `health.db` on the laptop was last
+modified **2026-11-03** (latest track that date) — either the app hasn't been used
+since, or phone → Dropbox sync isn't running. hTA 16's real-data check ran on that
+snapshot. Checklist item 10 will show which.
+
 Nothing else is queued.
 
 ## Dev hygiene
