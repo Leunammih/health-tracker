@@ -2,7 +2,7 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-12-04 (G-16 / hTA 16: evening check-in for work & growth, 21:00 calendar reminder)_
+_Last updated: 2026-12-04 (G-17 / hTA 17: Requests tab — ask Claude for changes in the app; pickup awaiting req1)_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
@@ -34,7 +34,7 @@ app starts there.
   under "How these sessions run" (build → verify → push → phone checklist → wait).
 - **Big, separable pieces** (a new phase, a research spike, a data-cleanup job) get their
   own side session started *from* the master (`start_session`), titled
-  `📱 hTA <n> <topic>` (next free number: **17**). Only sessions started this way nest
+  `📱 hTA <n> <topic>` (next free number: **18**). Only sessions started this way nest
   under the master in the sidebar; the app can't re-parent an existing session. When
   it reports back, the master checks the diff and the deploy, then updates this file
   and the open markers.
@@ -1218,9 +1218,70 @@ app starts there.
     growth chart, tap-a-day, ⇄ to Stress load and back → `chart_assignments`
     empty). `tsc` + build clean, no console errors.
 
+- **G-17 — Requests tab: ask Claude for changes, answered in the app (2026-12-04, hTA 17)** —
+  his ask: "the same 'feature request' tab … as the day planner app has". Commit `5cad0be`.
+  - **Tab** — 7th in the bottom bar (labels shrunk to 10.5px; fits at 375px), also
+    `#requests`. Composer (text, 📎 Add screenshot, paste), status chips, Claude's answers
+    under each request, reply box (answering a `question` sets it back to `new`),
+    Withdraw/Archive → "Archived", Reopen. Badge on the tab = questions + unopened
+    answers. Copied from the Day Planner (`src/planner.html`, v31) incl. its data shape.
+  - **Transport** — Dropbox app folder, **not** `health.db` (that file syncs whole,
+    newest wins, so a write from the Mac would be lost or would clobber the phone):
+    `/requests.json` + `/requests/<id>-<n>.jpg` = `~/Dropbox/Apps/Health Tracker private/`
+    on the Mac. Writes: read → merge by id (newer `upd` wins) → upload in Dropbox
+    `update` mode at the rev read; 409 → re-read, merge, retry. Screenshots: JPEG ≤1600px
+    on the device, held in IndexedDB (`ht-store`, keys `rq:<id>`) until uploaded,
+    downloaded on demand. Syncs on app start, return to the app, tab open, every minute
+    on the tab, and after each action. Code: `src/lib/requests.ts`, `src/tabs/RequestsTab.tsx`,
+    `getFile`/`putFileIfUnchanged`/`putFile` in `src/sync/dropbox.ts`, `idbPut/Get/Del`
+    in `src/lib/storage.ts`.
+  - **Pickup** — procedure + safeguards in `docs/REQUESTS-PICKUP.md` (hourly 7–22, one
+    request per run, asks on anything touching his data/sync/keys, never commits request
+    text — the repo is public). **Not created yet: needs his `req1`.** The Day Planner's
+    pickup is a *cloud routine* ("Planner change requests check", `7 7-22` Johannesburg)
+    working off a private GitHub data repo; hTA has none, so its pickup is a *local*
+    scheduled task that reads the Dropbox folder on the Mac.
+  - **Found:** the **Dropbox desktop app on the Mac has been quit since 2026-11-04**
+    (`~/.dropbox/QuitReports`, no `Dropbox` process). That is why `~/Dropbox/…/health.db`
+    is stuck at 2026-11-03 — it says nothing about phone sync. The pickup needs it running.
+  - Verified in-browser against DEV `__ht.fakeDropbox({conflictOnce:true})` (in-memory
+    Dropbox with real rev checks): send with a pasted screenshot → image uploaded, status
+    `sending`→`new`; a write from "the Mac" injected between read and write → 409 → re-read
+    → both items kept; Mac answers `question` → badge 2, chip, Claude bubble; reply →
+    `new`; opening a `done` answer → `seen`, badge clears; Withdraw → Archived → Reopen.
+    Both themes, 375px. Found + fixed: text typed while a screenshot was still shrinking
+    could be overwritten (now functional state updates). `tsc` + build clean, `__ht`
+    absent from the production bundle. **Not testable here:** the real Dropbox round
+    trip (needs his phone's Dropbox login) — phone checklist items 3-4.
+
 ## Check on your phone (current)
-_Replaced each iteration — this is the list for **G-16** (evening check-in). Schema v15:
-one new table, nothing existing changed._
+_Replaced each iteration — this is the list for **G-17** (Requests tab, marker phone21).
+No schema change. G-16's list is still open and kept below it (phone20)._
+
+1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
+2. **Unchanged first.** Bottom bar now has 7 buttons: Home · Log · Meals · Insights ·
+   Patterns · **Requests** · Settings — all labels readable, none cut off. Log, Insights,
+   the evening check-in and the sync badge behave as before. Failure: a label clipped,
+   or anything on Log/Insights different from yesterday.
+3. **Send a test request (new).** Tap **Requests** → "Ask Claude for a change". Type
+   *Test — please ignore* → **📎 Add screenshot** → pick any screenshot → a thumbnail with
+   × appears → **Send to Claude** → "Sent. Claude picks it up on the next check." The
+   request appears under "Your requests" as 📨 **Sent, waiting for Claude** (briefly
+   ⏳ "Uploading screenshots" first). Top right of the list: "Checked HH:MM · ↻".
+   Failure: a yellow "Dropbox isn't connected" box, or "⚠︎ …" instead of "Checked".
+4. **It reached Dropbox (new).** In the Dropbox app (or dropbox.com) → Apps → Health
+   Tracker private → there is now **requests.json** and a **requests** folder with one
+   .jpg. Failure: neither is there — tell me what the ⚠︎ line on the Requests tab says.
+5. **Leave and come back.** Switch to another app and back, reopen Requests → the test
+   request is still there with its thumbnail (tap it → your message + screenshot).
+6. **Withdraw it.** Open the request → **Withdraw** → it moves under "▸ Archived · 1".
+
+Once the pickup is switched on (req1), Claude's answer shows inside the request and the
+Requests button gets an orange number until you open it.
+
+### Still open from G-16 (phone20)
+_Kept from the previous iteration — no report yet. Schema v15: one new table, nothing
+existing changed._
 
 1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
 2. **Unchanged first.** Log: dictation box, Sleep, sliders, Supplements, Events as
@@ -1266,6 +1327,12 @@ one new table, nothing existing changed._
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
+- 🔶 **req1** — switch on the Requests pickup (G-17): a local scheduled task, hourly
+  07:00-22:00, prompt in `docs/REQUESTS-PICKUP.md`. It needs the Mac's Dropbox desktop app
+  running (quit since 2026-11-04). (a) restart Dropbox + open at login — recommended;
+  (b) the task talks to the Dropbox API itself (refresh token in the API Keys folder,
+  one-time sign-in on the Mac). Created only on his `go req1`.
+- 🟦 **phone21** — phone report on **G-17** (Requests tab, checklist above).
 - ✅ **dedicated1** — answered 2026-10-30: **(a)**, behaviour travels with the item → built as G-15.
 - 🟦 **dupes1** — delete the duplicate 2026-08-05 chicken soup and one 2026-07-19
   quinoa bowl (Meals tab), and the "No supplements in the last four days" event
@@ -1273,7 +1340,7 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   charts" half of this is now moot on its own — G-9 restricted every event/
   supplement marker to the Illness & gut chart only, so it structurally can't
   appear elsewhere anymore. The underlying duplicate rows are still there.
-- 🟦 **phone20** — phone report on **G-16** (evening check-in, checklist above).
+- 🟦 **phone20** — phone report on **G-16** (evening check-in, list under "Still open from G-16").
   Schema v15 (new `growth_checkins` table).
 - 🟦 **cal1** — add the 21:00 reminder to his calendar once: Settings → Evening
   reminder → button → Add All → Nextcloud calendar (checklist item 7). Or he says
@@ -1439,8 +1506,15 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel's phone report for G-16** (checklist above, marker phone20) and
-on him adding the 21:00 reminder (cal1). G-15 (phone19) and G-10 (phone13) still
+**Waiting on Immanuel:** `go req1` to switch on the Requests pickup (then test it once
+end to end on a harmless request), the phone report for G-17 (phone21) and G-16 (phone20),
+and the 21:00 reminder (cal1).
+
+G-17 (2026-12-04, hTA 17): Requests tab — feature requests / bug reports with screenshots,
+stored as `requests.json` in the Dropbox app folder, answered in place by a scheduled
+Claude pickup (not yet created). Details under Done → G-17.
+
+Earlier: waiting on his phone report for G-16 (phone20) and the 21:00 reminder (cal1). G-15 (phone19) and G-10 (phone13) still
 have no direct report.
 
 G-16 (2026-12-04, hTA 16): evening check-in for hours worked + growth practices,
@@ -1454,10 +1528,10 @@ Possible follow-ups once there are a few weeks of check-ins:
 - A lagged view (work hours on day N vs. energy / soreness on N+1…N+3) for the new
   open question.
 
-Observed 2026-12-04, not diagnosed: the Dropbox `health.db` on the laptop was last
-modified **2026-11-03** (latest track that date) — either the app hasn't been used
-since, or phone → Dropbox sync isn't running. hTA 16's real-data check ran on that
-snapshot. Checklist item 10 will show which.
+Explained 2026-12-04 (hTA 17): the laptop's `~/Dropbox/…/health.db` stops at
+**2026-11-03** because the **Dropbox desktop app on the Mac was quit on 2026-11-04** and
+hasn't run since — the folder is simply stale. It says nothing about phone → Dropbox
+sync. hTA 16's real-data check ran on that stale snapshot.
 
 Nothing else is queued.
 
