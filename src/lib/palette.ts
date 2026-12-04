@@ -71,6 +71,11 @@ const KNOWN: Record<string, string> = {
   'gut pain': '#d95926',
   stool: '#9085e9',
   stress: '#f59e0b',
+  // The evening check-in's two series (lib/chartLayout.ts → WORK_ITEM / PRACTICES_ITEM).
+  // Work in a neutral slate — hours worked is load, not a good or a bad — and
+  // growth in green.
+  '~work': '#94a3b8',
+  '~practices': '#4ade80',
 }
 
 function hash(s: string): number {

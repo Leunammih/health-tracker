@@ -32,7 +32,7 @@ export function installDevtools(): void {
         ...partial,
       }, entryDate),
     wipe: async () => {
-      for (const t of ['entries', 'activities', 'gut_events', 'infections', 'wellbeing', 'day_context', 'meal_items', 'meals', 'tracks', 'segment_values', 'events', 'supplements', 'supplement_skips', 'foods']) {
+      for (const t of ['entries', 'activities', 'gut_events', 'infections', 'wellbeing', 'day_context', 'meal_items', 'meals', 'tracks', 'segment_values', 'events', 'supplements', 'supplement_skips', 'foods', 'growth_checkins']) {
         getDb().run(`DELETE FROM ${t}`)
       }
       await persist()
@@ -54,6 +54,19 @@ export function installDevtools(): void {
         if (i % 4 === 1) put('INSERT INTO tracks(id, date, name, category, value, unit) VALUES (?,?,?,?,?,?)', [uid(), d, 'breath work', 'practice', 10, 'min'])
         // a nagging knee that flares mid-range
         if (i > 8 && i < 22) put('INSERT INTO tracks(id, date, name, category, value, unit) VALUES (?,?,?,?,?,?)', [uid(), d, 'knee pain', 'symptom', 2 + ((i - 8) % 5), '/10'])
+        // evening check-in on most days (not every — the gaps are what the 21:00
+        // prompt is for): hours worked, a few practices, now and then a note
+        if (i % 5 !== 3 && i < spine.length - 1) {
+          const practices = [
+            i % 2 === 0 ? { key: 'facilitation', min: 60 + (i % 3) * 30 } : null,
+            i % 3 === 0 ? { key: 'reflection', min: null } : null,
+            i % 4 === 2 ? { key: 'physical', min: 30 } : null,
+          ].filter(Boolean)
+          put('INSERT INTO growth_checkins(id, date, work_min, practices, note, updated_at) VALUES (?,?,?,?,?,?)', [
+            uid(), d, i % 7 === 6 ? 0 : 240 + ((i * 53) % 300), practices.length ? JSON.stringify(practices) : null,
+            i % 6 === 1 ? 'Held the room well in the afternoon session' : null, new Date().toISOString(),
+          ])
+        }
         // meals
         put('INSERT INTO meals(id, date, name, calories, protein_g, fat_g, carbs_g, fiber_g, source) VALUES (?,?,?,?,?,?,?,?,?)', [uid(), d, 'day total', 1800 + ((i * 137) % 700), 90, 70, 200, 25, 'text'])
       })

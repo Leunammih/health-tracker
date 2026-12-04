@@ -52,6 +52,10 @@ export default defineConfig({
         // Insights brand imagery (src/assets) is JPEG, not PNG, for compression.
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,wasm,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // The 21:00 reminder (Settings → Evening reminder) is a static .ics. Opening
+        // it is a navigation, and without this the service worker would answer it
+        // with the app's index.html instead of the calendar file.
+        navigateFallbackDenylist: [/\.ics$/],
       },
     }),
   ],

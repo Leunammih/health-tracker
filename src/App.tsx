@@ -29,7 +29,9 @@ const TABS: { id: Tab; label: string; Icon: typeof IconLog }[] = [
 
 export default function App() {
   const [ready, setReady] = useState(false)
-  const [tab, setTab] = useState<Tab>('home')
+  // `#log` opens straight on the Log page — the link in the 21:00 check-in reminder
+  // (public/evening-checkin.ics) points there.
+  const [tab, setTab] = useState<Tab>(() => (typeof location !== 'undefined' && location.hash === '#log' ? 'log' : 'home'))
   const [needsKey, setNeedsKey] = useState(false)
   // A new build is downloaded and waiting. Never applied automatically — see
   // lib/appUpdate.ts for why.
@@ -113,7 +115,7 @@ export default function App() {
         {tab === 'home' && <HomeTab onNavigate={setTab} />}
         {tab === 'log' && <LogTab />}
         {tab === 'nutrition' && <NutritionTab />}
-        {tab === 'insights' && <InsightsTab />}
+        {tab === 'insights' && <InsightsTab onOpenLog={() => setTab('log')} />}
         {tab === 'interpret' && <InterpretationTab />}
         {tab === 'settings' && <SettingsTab onSaved={() => setNeedsKey(!loadSettings().anthropicKey)} />}
       </main>

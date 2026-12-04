@@ -2,12 +2,25 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-12-03 (old hTA sessions archived, master in its own sidebar section; last feature work G-15, 2026-10-30)_
+_Last updated: 2026-12-04 (G-16 / hTA 16: evening check-in for work & growth, 21:00 calendar reminder)_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
 in IndexedDB, Claude API called from the browser, **Dropbox** sync (OAuth PKCE).
 Live: https://leunammih.github.io/health-tracker/ — pushing to `main` auto-deploys.
+
+## Open health questions
+Every tracking field has to serve one of these (project rule, `CLAUDE.md`).
+- **Delayed soreness / PEM timing after exertion** — how long after a hard day do
+  soreness, stiffness, fatigue and illness show up, and what makes them worse?
+  (activities, symptom tracks, infections, next-day soreness check-ins)
+- **Work load and growth practices vs. how he feels** (added 2026-12-04, G-16) — do
+  long working days (facilitation, coaching, bodywork) pull energy and mood down,
+  push stress, soreness and PEM up over the following 1-3 days, and do growth
+  practices (facilitation skills, reflection, breath, meditation, physical health)
+  buffer that? Fed by the evening check-in (`growth_checkins`): hours worked +
+  practices done per day, read against Energy & mood, Stress load and the symptom
+  charts in Insights.
 
 ## Master session
 Since 2026-10-31 the project has one long-lived hub: **📱👑 hTA MASTER — Health Tracker**
@@ -21,7 +34,7 @@ app starts there.
   under "How these sessions run" (build → verify → push → phone checklist → wait).
 - **Big, separable pieces** (a new phase, a research spike, a data-cleanup job) get their
   own side session started *from* the master (`start_session`), titled
-  `📱 hTA <n> <topic>` (next free number: **14**). Only sessions started this way nest
+  `📱 hTA <n> <topic>` (next free number: **17**). Only sessions started this way nest
   under the master in the sidebar; the app can't re-parent an existing session. When
   it reports back, the master checks the diff and the deploy, then updates this file
   and the open markers.
@@ -1150,34 +1163,101 @@ app starts there.
     gut; all moved back → `chart_assignments` empty, layout back to default. G-10.1,
     G-11, G-13, G-14 regression scripts all pass. No console errors.
 
+- **G-16 — evening check-in: work & growth, 21:00 reminder (2026-12-04, hTA 16)** —
+  schema v15 (one new table, nothing existing altered). His ask: *"a prompt and
+  reminder at 21:00 each day to track and report how long I have worked, build my
+  growth (facilitation skills, reflection, breath, meditation, physical health,
+  etc). Add that in the tracker log page, right above sleep."*
+  - **Storage** — new `growth_checkins` (date UNIQUE, `work_min`, `practices` JSON
+    `[{key, min|null}]`, `note`, `updated_at`), created by `SCHEMA_SQL`'s `CREATE
+    TABLE IF NOT EXISTS` (also when a Dropbox pull is replayed in `replaceDb()`), in
+    `TABLES` (exports), `counts()`, `loggedDates()` (day-strip dot), devtools
+    seed/wipe. An emptied check-in deletes its row, so "cleared" = "never filled".
+    Checked against a scratch copy of the real Dropbox DB (2021 tracks / 103
+    wellbeing / 119 meals): schema applies, `integrity_check` ok, counts unchanged.
+  - **`lib/growth.ts`** — the practice list lives in meta `growth_practices`
+    (synced; Settings → Growth practices: add, rename, reorder, remove). Stable
+    `key` separate from `label`, so a rename keeps history. **Breath and Meditation
+    are linked** to his existing `breath work` / `meditation` tracks (105 / 92 days
+    of history): the card reads their minutes from the track and writes back only
+    when changed (keeps the track's note/intensity), so those series don't fork.
+    A new practice links only on an EXACT metric name (Yoga, Stretching…) — the
+    fuzzy `defForName` would have filed "Voice training" under Exercise.
+  - **Log page** — `GrowthCheckinCard` directly above Sleep: hours (−/+ by 0.5,
+    chips off/2/4/6/8, free text box that takes "7,5"), practice toggles with
+    optional minutes, "What grew today?" note. Card ↔ sliders stay in step
+    (a save on either refreshes the other, without dropping slider drafts unless
+    a linked track was actually written). **Prompt:** from 21:00, while today's is
+    empty, a "🌙 Evening check-in" banner at the top of Log (tap → scrolls to the
+    card, outlined); 00:00-04:00 with yesterday's empty → "Last night's check-in is
+    still open" (tap → switches to yesterday). Re-checked every minute and on
+    return to the app.
+  - **Reminder (no server)** — `public/evening-checkin.ics`: daily 21:00 floating
+    local time, `VALARM` at the event, link to `…/health-tracker/#log`. Settings →
+    Evening reminder → one button + 3 steps. `navigateFallbackDenylist: [/\.ics$/]`
+    so the service worker doesn't answer the file with index.html. `#log` now opens
+    the app on the Log page. Researched options: (a) .ics calendar alarm — chosen;
+    (b) Shortcuts personal automation — works but every option to open a URL lands
+    in **Safari, not the Home Screen app** (separate storage → an empty app), and its
+    notification adds nothing the calendar alarm doesn't; (c) Web Push needs a push
+    server — out by project rule. So: the alarm is the reminder, the in-app banner
+    is the prompt, and he opens the app from the Home Screen.
+  - **Insights** — third fixed host **Work & growth** (`fx-growth`) with fixed
+    items `~work` (hours worked, bars, h axis — via `durByName`) and `~practices`
+    (practices done per day, line, 0-based "practices" axis; counts check-in
+    practices plus linked meditation/breath logged on the sliders). Both movable
+    with ⇄ like the G-15 items, line style per chart; tapping a day on a check-in
+    series opens that day's check-in on the Log page. Summary line under the chart:
+    work days + average hours, practice days per practice.
+  - **Move a day** moves the check-in as one slot (Replace / Keep / Merge: hours
+    add, practices combine, notes join).
+  - Verified in-browser: real-data copy (Nov 2: breath 15 / meditation 55
+    pre-filled; save → one row, meditation 55→60 kept its note, breath untouched;
+    move + merge), seeded data both themes (banner with clock faked to 21:00,
+    banner → card, card ↔ slider sync both ways, Settings add/rename/link, Work &
+    growth chart, tap-a-day, ⇄ to Stress load and back → `chart_assignments`
+    empty). `tsc` + build clean, no console errors.
+
 ## Check on your phone (current)
-_Replaced each iteration — this is the list for **G-15**. No schema change._
+_Replaced each iteration — this is the list for **G-16** (evening check-in). Schema v15:
+one new table, nothing existing changed._
 
 1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
-2. **Same layout as before.** Insights: Energy & mood, Sleep, Stress load and
-   Illness & gut are where they were with the same lines. Small differences: their
-   legends now show **⇄** buttons and which axis each line reads on ("(0-10, left)",
-   "Release 💦 (%, 0 at top, right)"), and the hints say what each item does
-   ("infection carries forward…", "stool: 4 is ideal"). **New:** a small
-   **Warming bottle** chart in its category (it used to be shown nowhere).
-3. **Move Stress (new).** Stress load → **⇄** next to Stress → step 1 now lists
-   **Wellbeing & sleep** and **Illness & gut** above your categories → pick
-   **Health & pain** → **Health & pain (0-10) — same scale** → Stress joins that
-   chart and the Stress load chart disappears.
-4. **Behaviour travels (new).** Move **Infection** onto any other chart → its line
-   still stays flat at the last level until a day you logged it gone, and the
-   supplement "Started …" markers move with it. Move **Stool** to "A chart of its
-   own" → its dashed **4 = ideal** line comes along, axis reads **Bristol 1-7**.
-   Move **Release** onto a 0-10 chart → it gets its own reversed % axis on the
-   right.
-5. **Onto a fixed chart (new).** ⇄ on e.g. **Knee pain** → **Illness & gut** → the
-   **Illness & gut** chart → Knee pain draws there with Infection and Stool.
-6. **Put it all back.** ⇄ → **Wellbeing & sleep** → **"Stress load (its usual
-   chart)"** brings Stress load back exactly as before; same for the others
-   (Illness & gut → "Illness & gut"; Release → Wellbeing & sleep → "Energy & mood").
-7. **Unchanged:** Sleep chart + editing, line styles (your saved choices on Energy
-   & mood / Stress / Illness & gut kept), tap-a-day to log, apply-to-days buttons,
-   both themes.
+2. **Unchanged first.** Log: dictation box, Sleep, sliders, Supplements, Events as
+   before. Insights: every existing chart where it was. Failure: anything missing or
+   a slider showing a different value than yesterday.
+3. **The card (new).** Log → scroll down past the dictation box → **"Evening
+   check-in · work & growth"** sits directly **above Sleep**. Before 21:00 the top
+   right says "from 21:00". If you logged Meditation or Breath work today on their
+   sliders, those two are already ticked with your minutes.
+4. **Fill it in.** Tap **6h** → reads "6 h"; tap **+** → "6,5 h"; or type **7,5** in
+   the box. Tap **Facilitation skills** → turns orange with a "min" box (type 60, or
+   leave it empty). Type a line under "What grew today?". **Save check-in** →
+   "✓ Saved", top right "✓ checked in". Leave Log and come back → all still there.
+5. **Same minutes, two places (new).** Tick **Meditation**, type 20, Save → scroll
+   to your Breath & Awareness sliders → Meditation shows **20 min**. Move that
+   slider to 25 and Save → the check-in card above now shows **25**. Failure: the
+   two disagree.
+6. **21:00 prompt (new).** After 21:00, with today's check-in still empty: top of
+   Log shows **🌙 Evening check-in**; tap it → page scrolls to the card, outlined,
+   "🌙 time to check in". Save → banner gone. (Between midnight and 04:00 with
+   yesterday empty, it says "Last night's check-in is still open" and tapping it
+   switches the day to yesterday.)
+7. **The 21:00 alarm (new, one-time setup).** Settings → scroll past **Save goals**
+   → **Evening reminder · 21:00** → **Add 21:00 reminder to my calendar** → Safari
+   shows the event → **Add All**, picking your Nextcloud calendar. Calendar now has
+   "🌙 Evening check-in" every day at 21:00 with an alert. Failure: Safari shows the
+   app instead of an event, or nothing happens (then open
+   https://leunammih.github.io/health-tracker/evening-checkin.ics in Safari).
+8. **Your list (new).** Settings → **Growth practices**: 5 items, Breath and
+   Meditation marked "logs to …". Add one (e.g. *Voice training*) → it appears at
+   the bottom with no "logs to" tag; tap a name to rename it. Back on Log the card
+   lists it.
+9. **Insights (new).** New section **Work & growth** — probably at the very bottom,
+   because your section order is saved; ▲ moves it up. Grey bars = hours worked,
+   green line = practices per day; under it "Worked N days, X h on average ·
+   Practice days: …". Tap a day → jumps to that day's check-in on Log. ⇄ moves
+   either line onto another chart, like the others.
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
@@ -1188,7 +1268,14 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   charts" half of this is now moot on its own — G-9 restricted every event/
   supplement marker to the Illness & gut chart only, so it structurally can't
   appear elsewhere anymore. The underlying duplicate rows are still there.
-- 🟦 **phone19** — phone report on **G-15** (checklist above). No schema change.
+- 🟦 **phone20** — phone report on **G-16** (evening check-in, checklist above).
+  Schema v15 (new `growth_checkins` table).
+- 🟦 **cal1** — add the 21:00 reminder to his calendar once: Settings → Evening
+  reminder → button → Add All → Nextcloud calendar (checklist item 7). Or he says
+  `go cal1 nc` and a session creates the recurring event in his Nextcloud calendar
+  via the nextcloud MCP (writes to his account, so only on his word).
+- 🟦 **phone19** — phone report on **G-15**. Not answered before G-16 shipped; its
+  item 7 ("unchanged") is covered by G-16's item 2.
 - 🔶 **share1** — how to let other people use the app. Plan written 2026-12-03 by
   hTA 14 in `docs/SHARING-PLAN.md`; that file is local and not committed, because the
   repo is public and the plan names his own metrics. Recommended: (b) first-run
@@ -1347,14 +1434,17 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel's phone report for G-15** (checklist above). G-10 itself
-(working day + Move-a-day sheet) still has no direct report — see phone13.
+**Waiting on Immanuel's phone report for G-16** (checklist above, marker phone20) and
+on him adding the 21:00 reminder (cal1). G-15 (phone19) and G-10 (phone13) still
+have no direct report.
 
-G-15 (2026-10-30): the fixed charts' items (Energy, Mood, Release, Stress,
-Infection, Stool, Gut pain) are movable with their behaviour, and the fixed charts
-accept other items. Details under Done → G-15. Sleep remains a fixed chart.
+G-16 (2026-12-04, hTA 16): evening check-in for hours worked + growth practices,
+above Sleep on Log; 21:00 banner + calendar-alarm reminder; Work & growth in
+Insights. Details under Done → G-16.
 
-Nothing else is queued. Next feature work needs a fresh ask.
+Possible follow-up once there are a few weeks of check-ins: a lagged view (work
+hours on day N vs. energy / soreness on N+1…N+3) for the new open question.
+Nothing else is queued.
 
 ## Dev hygiene
 After a schema change: `rm -rf node_modules/.vite` and, in the browser test tab,

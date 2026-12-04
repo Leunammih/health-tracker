@@ -489,7 +489,12 @@ export function emojiOf(icon: string): string {
   return icon.slice(EMOJI_PREFIX.length)
 }
 
+// The evening check-in's two chart items aren't metrics (lib/chartLayout.ts).
+const CHECKIN_GLYPHS: Record<string, string> = { '~work': 'work', '~practices': 'nature' }
+
 export function glyphForTrack(name: string, category?: string | null): Glyph {
+  const alias = CHECKIN_GLYPHS[name]
+  if (alias && METRIC_GLYPHS[alias]) return METRIC_GLYPHS[alias]
   const def = defForName(name)
   const g = (def?.icon && METRIC_GLYPHS[def.icon]) || (def && METRIC_GLYPHS[def.key])
   return g ?? GROUP_GLYPHS[groupForTrack(name, category)]

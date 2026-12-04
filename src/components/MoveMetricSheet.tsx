@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { GroupIcon, MetricIcon } from './metricIcons'
-import { axisKindFor, chartMemberLabel, combineVerdict, defaultChartFor, FIXED_CHART_TITLES, FIXED_DEFAULTS, FX_ILLNESS, FX_WELLBEING, ownChart, type Verdict } from '../lib/chartLayout'
+import { axisKindFor, chartMemberLabel, combineVerdict, defaultChartFor, FIXED_CHART_TITLES, FIXED_DEFAULTS, FX_GROWTH, FX_ILLNESS, FX_WELLBEING, ownChart, type Verdict } from '../lib/chartLayout'
 
 // A category, or one of the two fixed sections (Wellbeing & sleep, Illness & gut).
 export interface Destination {
@@ -11,7 +11,7 @@ export interface Destination {
 type ResolvedGroup = Destination
 
 // The fixed sections have no category icon of their own; borrow the matching one.
-const iconGroup = (key: string) => (key === FX_WELLBEING ? 'wellbeing' : key === FX_ILLNESS ? 'symptom' : key)
+const iconGroup = (key: string) => (key === FX_WELLBEING ? 'wellbeing' : key === FX_ILLNESS ? 'symptom' : key === FX_GROWTH ? 'practice' : key)
 
 export interface ChartOption {
   id: string

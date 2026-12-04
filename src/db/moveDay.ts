@@ -14,7 +14,8 @@
 //     Replace existing / Keep existing (= don't move these).
 //
 // Supplement regimens (start/end dates) are not day logs and never move; the
-// day's skips do.
+// day's skips do. The evening check-in (growth_checkins) is one-per-day and moves
+// like a slot: Replace / Keep existing / Merge (hours add, practices combine).
 
 import { getDb, exportBytes, persist } from './sqlite'
 import { all } from './queries'
@@ -160,6 +161,55 @@ function describeTrack(t: TrackRow, date: string): string {
   return `${labelForTrack(t.name)}${value}${segs.length ? ` (${segs.join(', ')})` : ''}`
 }
 
+interface GrowthRow { id: string; work_min: number | null; practices: string | null; note: string | null }
+const GROWTH_KEY = 'growth:checkin'
+
+function growthRow(date: string): GrowthRow | null {
+  return all<GrowthRow>('SELECT id, work_min, practices, note FROM growth_checkins WHERE date = ? LIMIT 1', [date])[0] ?? null
+}
+
+function growthPractices(r: GrowthRow): { key: string; min: number | null }[] {
+  try {
+    const p: unknown = JSON.parse(r.practices ?? '[]')
+    return Array.isArray(p) ? (p as { key: string; min: number | null }[]) : []
+  } catch {
+    return []
+  }
+}
+
+function describeGrowth(r: GrowthRow): string {
+  const parts = ['Check-in']
+  if (r.work_min != null) parts.push(`${Math.round((r.work_min / 60) * 100) / 100} h worked`)
+  const n = growthPractices(r).length
+  if (n) parts.push(`${n} practice${n === 1 ? '' : 's'}`)
+  if (r.note) parts.push(`“${clip(r.note, 30)}”`)
+  return parts.join(' · ')
+}
+
+function moveGrowth(from: string, to: string, choice: Choice | null): number {
+  if (choice === 'keep') return 0
+  const src = growthRow(from)
+  if (!src) return 0
+  const dst = growthRow(to)
+  if (choice === 'merge' && dst) {
+    const merged = new Map(growthPractices(dst).map((p) => [p.key, p.min]))
+    for (const p of growthPractices(src)) {
+      const a = merged.get(p.key)
+      merged.set(p.key, a == null && p.min == null ? null : (a ?? 0) + (p.min ?? 0))
+    }
+    const work = dst.work_min == null && src.work_min == null ? null : (dst.work_min ?? 0) + (src.work_min ?? 0)
+    const practices = merged.size ? JSON.stringify([...merged].map(([key, min]) => ({ key, min }))) : null
+    exec('UPDATE growth_checkins SET work_min = ?, practices = ?, note = ?, updated_at = ? WHERE id = ?', [
+      work, practices, joinText(dst.note, src.note), new Date().toISOString(), dst.id,
+    ])
+    exec('DELETE FROM growth_checkins WHERE id = ?', [src.id])
+    return 1
+  }
+  exec('DELETE FROM growth_checkins WHERE date = ?', [to])
+  exec('UPDATE growth_checkins SET date = ? WHERE id = ?', [to, src.id])
+  return 1
+}
+
 // ---- Plan ----
 
 export function planMove(from: string, to: string): MovePlan {
@@ -225,6 +275,25 @@ export function planMove(from: string, to: string): MovePlan {
     [from],
   )
   for (const k of skips) push('Supplements', { key: `skip:${k.id}`, label: `Skipped ${k.name ?? 'a supplement'}`, clashKey: null })
+
+  // The evening check-in (one per day). Meditation / breath-work minutes it shows
+  // are their own tracks and move with "Tracked items" above.
+  const gFrom = growthRow(from)
+  if (gFrom) {
+    const gTo = growthRow(to)
+    const clashKey = gTo ? GROWTH_KEY : null
+    if (clashKey) {
+      clashes[clashKey] = {
+        key: clashKey,
+        label: 'Evening check-in',
+        existing: describeGrowth(gTo!),
+        options: ['replace', 'keep', 'merge'],
+        mergeHint: 'adds the hours, combines practices and notes',
+        repeatable: false,
+      }
+    }
+    push('Evening check-in', { key: GROWTH_KEY, label: describeGrowth(gFrom), clashKey })
+  }
 
   return { groups: [...groups.entries()].map(([title, items]) => ({ title, items })), clashes }
 
@@ -318,6 +387,9 @@ export async function applyMove(
       exec('UPDATE supplement_skips SET date = ? WHERE id = ?', [to, id])
       moved++
     }
+
+    const g = items.find((x) => x.key === GROWTH_KEY)
+    if (g) moved += moveGrowth(from, to, g.clashKey ? choices[g.clashKey] : null)
     db.run('COMMIT')
   } catch (e) {
     db.run('ROLLBACK')

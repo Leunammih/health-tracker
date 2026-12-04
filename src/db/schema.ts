@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 14
+export const SCHEMA_VERSION = 15
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS entries (
@@ -235,6 +235,22 @@ CREATE TABLE IF NOT EXISTS meal_items (
   position INTEGER NOT NULL DEFAULT 0 -- display order within the meal
 );
 
+-- The evening check-in (hTA 16): hours worked and the growth practices done that
+-- day, one row per day. Its own table rather than tracks rows, because the
+-- 21:00 prompt has to know whether a day was CHECKED IN AT ALL — "toggled
+-- facilitation, no minutes" and "worked 0 hours, a day off" are both answers, and
+-- neither is a number a tracks row could hold. Practices that already have a
+-- metric of their own (meditation, breath work) ALSO write their minutes there,
+-- so those long series continue — see lib/growth.ts.
+CREATE TABLE IF NOT EXISTS growth_checkins (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  work_min INTEGER,     -- minutes worked; 0 = a day off (an answer), null = not said
+  practices TEXT,       -- JSON [{ "key": "facilitation", "min": 30 | null }] — done that day
+  note TEXT,            -- "what grew today", optional
+  updated_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS interpretations (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -265,6 +281,10 @@ CREATE INDEX IF NOT EXISTS idx_supplements_active ON supplements(end_date);
 -- Makes the skip toggle idempotent: a double tap can never leave two rows for one
 -- (supplement, day), so "is it skipped" stays a yes/no rather than a count.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_supplement_skip_unique ON supplement_skips(supplement_id, date);
+-- One check-in per day. Safe as a UNIQUE index (unlike foods.name_key above): the
+-- table is new and every write goes through upsertGrowthCheckin's delete+insert,
+-- so no database — local or pulled from Dropbox — can hold two rows for a date.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_growth_checkin_date ON growth_checkins(date);
 CREATE INDEX IF NOT EXISTS idx_foods_name_key ON foods(name_key);
 CREATE INDEX IF NOT EXISTS idx_foods_barcode ON foods(barcode);
 CREATE INDEX IF NOT EXISTS idx_meal_items_meal ON meal_items(meal_id);
@@ -288,6 +308,7 @@ export const TABLES = [
   'supplement_skips',
   'foods',
   'meal_items',
+  'growth_checkins',
   // Included so DB-level settings (nutrition goals) appear in the JSON/CSV
   // exports too. The .db export and Dropbox sync copy the whole file and always
   // carried it; only these generic per-table dumps were missing it.

@@ -16,8 +16,11 @@ import {
 import { allGroups, assignMetricToGroup } from '../lib/groups'
 import {
   assignMetricToChart, axisKindFor, chartMemberLabel, defaultPlacement, directionOf, DUR_CHART, FIXED_CHART_TITLES,
-  FIXED_DEFAULTS, FIXED_HOSTS, FX_ILLNESS, FX_WELLBEING, GUT_PAIN_MIRROR, isFixedHost, isFixedItem, placementFor, RATING_CHART,
+  FIXED_DEFAULTS, FIXED_HOSTS, FX_GROWTH, FX_ILLNESS, FX_WELLBEING, GUT_PAIN_MIRROR, isFixedHost, isFixedItem, isGrowthItem,
+  placementFor, PRACTICES_ITEM, RATING_CHART, WORK_ITEM,
 } from '../lib/chartLayout'
+import { growthByDate, loadPractices, labelFor, requestCheckinFocus } from '../lib/growth'
+import { setWorkingDay } from '../lib/workingDay'
 import type { ChartOption } from '../components/MoveMetricSheet'
 import { autoLineStyle, curveType, lineProps, loadChartStyles, setChartStyle, LINE_STYLE_LABEL, type LineStyle } from '../lib/chartStyle'
 import { loadInsightsLayout, orderIds, setSectionCollapsed, moveSection, type InsightsLayout } from '../lib/insightsLayout'
@@ -75,7 +78,7 @@ function severityScore(s: string | null): number | null {
   return 5
 }
 
-export default function InsightsTab() {
+export default function InsightsTab({ onOpenLog }: { onOpenLog?: () => void } = {}) {
   const [days, setDays] = useState(30)
   const [refresh, setRefresh] = useState(0)
   const [sheet, setSheet] = useState<{ name: string; category: string | null; date?: string } | null>(null)
@@ -126,6 +129,23 @@ export default function InsightsTab() {
     [since, refresh],
   )
 
+  // The evening check-in (hTA 16): hours worked and growth practices per day.
+  const practiceList = useMemo(() => loadPractices(), [refresh])
+  const growth = useMemo(() => growthByDate(since, tracks, practiceList), [since, tracks, practiceList])
+
+  // Tapping a day on a check-in series opens that day's check-in on the Log page —
+  // these aren't tracks, so the slider sheet has nothing to write them to.
+  const openLogFor = (key: string, date?: string): boolean => {
+    if (!isGrowthItem(key)) return false
+    if (date) setWorkingDay(date)
+    requestCheckinFocus()
+    onOpenLog?.()
+    return true
+  }
+  const pickLog = (key: string, category: string | null, date?: string) => {
+    if (!openLogFor(key, date)) setSheet({ name: key, category, date })
+  }
+
   // Daily nutrition goals (Settings → Daily nutrition goals), drawn as a target
   // line on the calories chart. Null when unset — no line, chart unchanged.
   const goals = useMemo(() => loadGoals(), [refresh])
@@ -170,7 +190,7 @@ export default function InsightsTab() {
   // On a health tracker those are opposite claims — a sick day with no entry is not
   // a day of zero movement — so the axis stops where the record does.
   const spine = useMemo(() => {
-    const dated: { date: string }[][] = [wb, gut, inf, meals, ctx, tracks, acts]
+    const dated: { date: string }[][] = [wb, gut, inf, meals, ctx, tracks, acts, [...growth.keys()].map((date) => ({ date }))]
     // ISO dates sort lexicographically, so plain string compare finds the earliest.
     const earliest = dated
       .flat()
@@ -178,7 +198,7 @@ export default function InsightsTab() {
       .filter(Boolean)
       .reduce<string | null>((min, d) => (min === null || d < min ? d : min), null)
     return dateSpine(earliest !== null && earliest > since ? earliest : since)
-  }, [wb, gut, inf, meals, ctx, tracks, acts, since])
+  }, [wb, gut, inf, meals, ctx, tracks, acts, growth, since])
 
   // Items whose values are NOT plain per-day track rows — they come from the
   // wellbeing / day_context / infections / gut_events tables, or need their own
@@ -360,6 +380,11 @@ export default function InsightsTab() {
     addSpecial({ key: 'infection', label: 'Infection', logKey: 'infection', values: illnessData.map((r) => r.infection), color: illnessPalette.Infection, dot: 'none', connectNulls: true, carries: true })
     addSpecial({ key: GUT_PAIN_MIRROR, label: 'Gut pain', logKey: 'stomach pain', values: illnessData.map((r) => r.gutPain), color: illnessPalette['Gut pain'], dot: 'default', connectNulls: false })
     addSpecial({ key: 'stool', label: 'Stool (Bristol, 4 ideal)', logKey: 'stool', values: illnessData.map((r) => r.stool), color: illnessPalette.Stool, dot: 'default', connectNulls: false, refLine: { y: 4 } })
+    // Evening check-in. Hours worked draws as a duration (minutes, read in hours)
+    // from durByName below; its values here only decide whether it's placed at all.
+    // Practices: how many were done, on days with a check-in or a linked practice.
+    addSpecial({ key: WORK_ITEM, label: 'Hours worked', logKey: WORK_ITEM, values: spine.map((d) => growth.get(d)?.workMin ?? null), color: colorForTrack(WORK_ITEM), dot: 'default', connectNulls: false })
+    addSpecial({ key: PRACTICES_ITEM, label: 'Growth practices', logKey: PRACTICES_ITEM, values: spine.map((d) => { const g = growth.get(d); return g ? g.practices.size : null }), color: colorForTrack(PRACTICES_ITEM), dot: 'default', connectNulls: false })
 
     // Ordinary items by category.
     const byGroup = new Map<string, Set<string>>()
@@ -388,9 +413,12 @@ export default function InsightsTab() {
       addDur(key, a.date, a.duration_min)
     }
     for (const t of tracks) if (!DEDICATED.has(t.name) && axisKindFor(t.name) === 'duration') addDur(t.name, t.date, t.value)
+    for (const [d, g] of growth) addDur(WORK_ITEM, d, g.workMin)
     const trackNames = new Set(tracks.map((t) => t.name))
     const isActivityOnly = (m: string) => activityKeys.has(m) && !trackNames.has(m)
     const kindOf = (m: string) => (isActivityOnly(m) ? 'duration' : axisKindFor(m))
+    // Hours worked is always read in hours, like Computer time.
+    const inHours = (n: string) => n === WORK_ITEM || (!isActivityOnly(n) && displayScale(scaleForTrack(n, null)).unit === 'h')
 
     // Place everything.
     const placed = new Map<string, Map<string, string[]>>() // host → chart → members
@@ -413,7 +441,7 @@ export default function InsightsTab() {
       put(p.group, p.chart, key)
     }
 
-    const order = (id: string) => (id === 'energy-mood' || id === 'illness' ? -1 : id === DUR_CHART ? 0 : id === RATING_CHART ? 1 : id === 'stress' ? 3 : 2)
+    const order = (id: string) => (id === 'energy-mood' || id === 'illness' || id === 'work-growth' ? -1 : id === DUR_CHART ? 0 : id === RATING_CHART ? 1 : id === 'stress' ? 3 : 2)
     const hosts = [...FIXED_HOSTS.map((h) => ({ key: h.key, label: h.label, icon: undefined as string | undefined })), ...groups]
     return hosts.map((g): GroupCharts => {
       const charts = [...(placed.get(g.key) ?? new Map<string, string[]>()).entries()]
@@ -451,13 +479,13 @@ export default function InsightsTab() {
         // Members store minutes either way — only their preferred DISPLAY unit can
         // differ (G-7a). Hours only when every member prefers it; workouts are
         // plain minutes.
-        const hours = members.every((n) => !isActivityOnly(n) && displayScale(scaleForTrack(n, null)).unit === 'h')
+        const hours = members.every(inHours)
         const factor = hours ? 60 : 1
         const series: PlateauSeries[] = members
           .filter((k) => durByName.has(k))
           .map((key) => ({
             key,
-            label: labelForTrack(key),
+            label: chartMemberLabel(key),
             color: colorOf(key),
             values: spine.map((d) => {
               const v = durByName.get(key)!.get(d)
@@ -496,7 +524,7 @@ export default function InsightsTab() {
         const dirs = of.map(directionOf).filter((d) => d !== 'neutral')
         const reversed = dirs.length > 0 && dirs.every((d) => d === 'low')
         if (k === 'duration') {
-          const hours = of.every((n) => !isActivityOnly(n) && displayScale(scaleForTrack(n, null)).unit === 'h')
+          const hours = of.every(inHours)
           return { id: k, label: hours ? 'h' : 'min', orientation, side, domain: [0, 'auto'], factor: hours ? 60 : 1 }
         }
         // Stool alone on its axis reads on its own Bristol 1-7 scale; sharing with
@@ -505,6 +533,7 @@ export default function InsightsTab() {
         if (k === 'rating') return { id: k, label: '0-10', orientation, side, domain: [0, 10], reversed }
         if (k === 'percent') return { id: k, label: reversed ? '%, 0 at top' : '%', orientation, side, domain: [0, 100], reversed }
         if (k === 'bool') return { id: k, label: 'yes/no', orientation, side, domain: [0, 1] }
+        if (k === 'count') return { id: k, label: 'practices', orientation, side, domain: [0, 'auto'] }
         // Weight and other plain numbers: fitted to the data, not from 0.
         return { id: k, label: displayScale(scaleForTrack(of[0], null)).unit || labelForTrack(of[0]), orientation, side, domain: ['auto', 'auto'] }
       })
@@ -542,6 +571,9 @@ export default function InsightsTab() {
       if (axes.length === 1 && axes[0].reversed) hints.push('low is good — worse sits at the bottom')
       if (members.includes('infection')) hints.push('infection carries forward until you log it gone')
       if (members.includes('stool')) hints.push('stool: 4 is ideal (dashed line)')
+      // A tap on a day logs the chart's FIRST item, so only promise the check-in
+      // when that's what a tap opens.
+      if (members.some(isGrowthItem)) hints.push(isGrowthItem(members[0]) ? 'from the evening check-in · tap a day to open it' : 'hours worked / practices: from the evening check-in')
       if (axes.length > 1) hints.push('each scale has its own axis')
       const units = fixedTitle ? '' : ` (${axes.map((a) => a.label).join(' · ')})`
       return {
@@ -549,7 +581,7 @@ export default function InsightsTab() {
         metric: { rows, series, axes, hint: hints.join(' · ') || undefined },
       }
     }
-  }, [tracks, acts, spine, light, DEDICATED, moodData, stressData, illnessData, illnessPalette, colEnergy, colMood, colRelease, colStress])
+  }, [tracks, acts, spine, light, DEDICATED, moodData, stressData, illnessData, illnessPalette, colEnergy, colMood, colRelease, colStress, growth])
 
   // Every chart in each host with what's on it, for the move sheet's second step.
   const chartsByGroup = useMemo(() => {
@@ -664,12 +696,31 @@ export default function InsightsTab() {
       .map(([name, category]) => ({ name, category }))
   }, [known])
 
-  const hasAny = wb.length || gut.length || inf.length || meals.length || tracks.length || acts.length
+  const hasAny = wb.length || gut.length || inf.length || meals.length || tracks.length || acts.length || growth.size
 
   // Which section labels actually have something under them, so a section with
   // every chart hidden (no data yet) doesn't leave a floating empty header.
   const fxWellbeing = chartsIn(FX_WELLBEING)
   const fxIllness = chartsIn(FX_ILLNESS)
+  const fxGrowth = chartsIn(FX_GROWTH)
+
+  // Under the Work & growth chart: which practices, on how many days, and the
+  // average working day — the numbers the chart's lines summarise.
+  const growthSummary = (() => {
+    const days = [...growth.entries()].filter(([d]) => d >= since)
+    const worked = days.map(([, g]) => g.workMin).filter((m): m is number => m != null && m > 0)
+    const perPractice = new Map<string, number>()
+    for (const [, g] of days) for (const k of g.practices) perPractice.set(k, (perPractice.get(k) ?? 0) + 1)
+    const order = new Map(practiceList.map((p, i) => [p.key, i]))
+    const practices = [...perPractice.entries()]
+      .sort(([a], [b]) => (order.get(a) ?? 99) - (order.get(b) ?? 99))
+      .map(([k, n]) => `${labelFor(k, practiceList)} ${n}`)
+    return {
+      avgHours: worked.length ? Math.round((worked.reduce((a, b) => a + b, 0) / worked.length / 60) * 10) / 10 : null,
+      workDays: worked.length,
+      practices,
+    }
+  })()
   const hasWellbeingSection = fxWellbeing.length > 0 || hasSleep
 
   // A faint texture, not a photo: every card below is fully opaque (bg-ink-800 /
@@ -705,7 +756,7 @@ export default function InsightsTab() {
     const move = (key: string) => setCombining({ name: key, from: host, chart: c.id })
     if (c.kind === 'duration' && c.duration) {
       const lc = lineCtl(c.styleKey, 'plateau', true)
-      const pickDay = (d: string) => setSheet({ name: c.duration![0].key, category: categoryOf(c.duration![0].key), date: d })
+      const pickDay = (d: string) => pickLog(c.duration![0].key, categoryOf(c.duration![0].key), d)
       return (
         <ChartCard key={c.id} title={c.title} hint="tap a day, or a name below, to log it" lines={lc}>
           {lc.value === 'plateau' ? (
@@ -714,7 +765,7 @@ export default function InsightsTab() {
               series={c.duration}
               unit={c.durationUnit}
               onPickDay={pickDay}
-              onPickSeries={(key) => setSheet({ name: key, category: categoryOf(key) })}
+              onPickSeries={(key) => pickLog(key, categoryOf(key))}
               onCombineSeries={move}
             />
           ) : (
@@ -723,7 +774,7 @@ export default function InsightsTab() {
               series={c.duration}
               style={lc.value}
               onPickDay={pickDay}
-              onPick={(key) => setSheet({ name: key, category: categoryOf(key) })}
+              onPick={(key) => pickLog(key, categoryOf(key))}
               onMove={move}
             />
           )}
@@ -741,8 +792,8 @@ export default function InsightsTab() {
           lines={lc}
           releaseDot={releaseDot}
           markers={markerChart === `${host}:${c.id}` ? eventMarkers : []}
-          onPickDay={(d) => setSheet({ name: m.series[0].logKey, category: categoryOf(m.series[0].logKey), date: d })}
-          onPick={(k) => setSheet({ name: k, category: categoryOf(k) })}
+          onPickDay={(d) => pickLog(m.series[0].logKey, categoryOf(m.series[0].logKey), d)}
+          onPick={(k) => pickLog(k, categoryOf(k))}
           onMove={move}
         />
       )
@@ -832,6 +883,29 @@ export default function InsightsTab() {
           })()}
 
           {fxWellbeing.filter((c) => c.id !== 'energy-mood').map((c) => renderChart(FX_WELLBEING, c))}
+        </>
+      ),
+    })
+  }
+
+  if (fxGrowth.length) {
+    sectionList.push({
+      id: 'section-work-growth',
+      title: 'Work & growth',
+      icon: <GroupIcon group="practice" />,
+      body: (
+        <>
+          {fxGrowth.map((c) => renderChart(FX_GROWTH, c))}
+          {(growthSummary.avgHours != null || growthSummary.practices.length > 0) && (
+            <p className="mb-4 mt-2 px-1 text-xs text-ink-400">
+              {growthSummary.avgHours != null && (
+                <>
+                  Worked {growthSummary.workDays} day{growthSummary.workDays === 1 ? '' : 's'}, {growthSummary.avgHours} h on average.{' '}
+                </>
+              )}
+              {growthSummary.practices.length > 0 && <>Practice days: {growthSummary.practices.join(' · ')}.</>}
+            </p>
+          )}
         </>
       ),
     })

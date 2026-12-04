@@ -1225,10 +1225,51 @@ export function loggedDates(sinceISO: string): Set<string> {
   const rows = all<{ date: string }>(
     `SELECT entry_date AS date FROM entries WHERE entry_date >= ?
      UNION SELECT date FROM tracks WHERE date >= ?
-     UNION SELECT date FROM meals WHERE date >= ?`,
-    [sinceISO, sinceISO, sinceISO],
+     UNION SELECT date FROM meals WHERE date >= ?
+     UNION SELECT date FROM growth_checkins WHERE date >= ?`,
+    [sinceISO, sinceISO, sinceISO, sinceISO],
   )
   return new Set(rows.map((r) => r.date).filter(Boolean))
+}
+
+// ---- Evening check-in: work & growth (hTA 16) ----
+// Raw rows only; the practice list and the meditation/breath-work mirroring live
+// in lib/growth.ts.
+export interface GrowthCheckinRow {
+  id: string
+  date: string
+  work_min: number | null
+  practices: string | null
+  note: string | null
+  updated_at: string | null
+}
+
+export function growthCheckinOn(date: string): GrowthCheckinRow | null {
+  return all<GrowthCheckinRow>('SELECT * FROM growth_checkins WHERE date = ? LIMIT 1', [date])[0] ?? null
+}
+
+export function growthCheckinsSince(sinceISO: string): GrowthCheckinRow[] {
+  return all<GrowthCheckinRow>('SELECT * FROM growth_checkins WHERE date >= ? ORDER BY date', [sinceISO])
+}
+
+// One row per day: replaced whole. A check-in with nothing in it (no hours, no
+// practice, no note) deletes the row, so "cleared" and "never filled" read the same
+// and the 21:00 prompt comes back.
+export async function writeGrowthCheckin(
+  date: string,
+  workMin: number | null,
+  practicesJson: string | null,
+  note: string | null,
+): Promise<void> {
+  const prev = growthCheckinOn(date)
+  exec('DELETE FROM growth_checkins WHERE date = ?', [date])
+  if (workMin != null || practicesJson != null || (note && note.trim())) {
+    exec(
+      'INSERT INTO growth_checkins(id, date, work_min, practices, note, updated_at) VALUES (?,?,?,?,?,?)',
+      [prev?.id ?? uid(), date, workMin, practicesJson, note?.trim() || null, nowISO()],
+    )
+  }
+  await persist()
 }
 
 // ---- Next-day soreness check-ins ----
@@ -1273,7 +1314,7 @@ export async function setMeta(key: string, value: string | null): Promise<void> 
 }
 
 export function counts(): Record<string, number> {
-  const t = ['entries', 'activities', 'gut_events', 'infections', 'wellbeing', 'day_context', 'meals', 'tracks', 'interpretations', 'segment_values', 'events', 'supplements', 'foods', 'meal_items']
+  const t = ['entries', 'activities', 'gut_events', 'infections', 'wellbeing', 'day_context', 'meals', 'tracks', 'interpretations', 'segment_values', 'events', 'supplements', 'foods', 'meal_items', 'growth_checkins']
   const out: Record<string, number> = {}
   for (const name of t) {
     const r = all<{ n: number }>(`SELECT COUNT(*) as n FROM ${name}`)

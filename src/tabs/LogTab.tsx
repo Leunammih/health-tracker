@@ -14,6 +14,8 @@ import { IconMic } from '../components/icons'
 import DayStrip from '../components/DayStrip'
 import QuickEntryPanel from '../components/QuickEntryPanel'
 import SleepCard from '../components/SleepCard'
+import GrowthCheckinCard from '../components/GrowthCheckinCard'
+import { promptState, takeCheckinFocus } from '../lib/growth'
 import EventsCard from '../components/EventsCard'
 import SupplementsCard from '../components/SupplementsCard'
 import { colorForTrack } from '../lib/metrics'
@@ -70,6 +72,33 @@ export default function LogTab() {
   const supplementCheckins = useMemo(() => pendingSupplementCheckins(), [refreshKey, phase])
   const strip = useMemo(() => dateSpine(daysAgoISO(STRIP_DAYS)), [])
   const marked = useMemo(() => loggedDates(daysAgoISO(STRIP_DAYS)), [refreshKey])
+
+  // The 21:00 evening check-in prompt. Re-evaluated every minute (and on return to
+  // the app), so leaving the Log page open past 21:00 lights it up without a reload.
+  const [clock, setClock] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setClock((c) => c + 1), 60_000)
+    const vis = () => document.visibilityState === 'visible' && setClock((c) => c + 1)
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', vis)
+    }
+  }, [])
+  const prompt = useMemo(() => promptState(), [clock, refreshKey, dataVersion])
+  // Meditation and breath work are on both the check-in and the sliders, writing the
+  // same track: a save on one has to show on the other.
+  const [quickVersion, setQuickVersion] = useState(0)
+  const [sliderSaves, setSliderSaves] = useState(0)
+  // Arrived from an Insights Work & growth tap: go straight to the card.
+  useEffect(() => {
+    if (takeCheckinFocus()) setTimeout(() => document.getElementById('evening-checkin')?.scrollIntoView({ block: 'start' }), 80)
+  }, [])
+  const goToCheckin = (date: string) => {
+    setEntryDate(date)
+    // After the day switch has re-rendered the card.
+    setTimeout(() => document.getElementById('evening-checkin')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }
 
   // Undo restores the whole database as it was just before the move, so it is
   // only offered until anything else changes it — after that, restoring would
@@ -232,6 +261,24 @@ export default function LogTab() {
             setRefreshKey((k) => k + 1)
           }}
         />
+      )}
+      {phase === 'input' && !editingId && prompt.kind !== 'none' && (
+        <button
+          type="button"
+          onClick={() => goToCheckin(prompt.date)}
+          className="flex w-full items-center gap-3 rounded-xl border border-brand-500/50 bg-brand-500/10 px-3 py-2.5 text-left text-sm text-brand-300"
+        >
+          <span className="text-lg leading-none">🌙</span>
+          <span className="flex-1">
+            <strong className="font-medium">{prompt.kind === 'evening' ? 'Evening check-in' : 'Last night’s check-in is still open'}</strong>
+            <span className="block text-xs opacity-80">
+              {prompt.kind === 'evening'
+                ? 'How long did you work, and what grew today?'
+                : `Fill it in for ${fmtDay(prompt.date)} — hours worked and what grew.`}
+            </span>
+          </span>
+          <span aria-hidden>›</span>
+        </button>
       )}
       {savedNote && (
         <div className="rounded-xl border border-brand-500/40 bg-brand-500/10 px-3 py-2 text-sm text-brand-300">
@@ -396,16 +443,33 @@ export default function LogTab() {
         </div>
       )}
 
+      {/* Directly above Sleep, as he asked. */}
+      {phase === 'input' && !editingId && (
+        <GrowthCheckinCard
+          key={`growth:${entryDate}:${dataVersion}`}
+          date={entryDate}
+          highlight={prompt.kind !== 'none' && prompt.date === entryDate}
+          syncKey={sliderSaves}
+          onChanged={(touchedSliders) => {
+            setRefreshKey((k) => k + 1)
+            if (touchedSliders) setQuickVersion((v) => v + 1)
+          }}
+        />
+      )}
+
       {phase === 'input' && !editingId && (
         <SleepCard key={`sleep:${entryDate}:${dataVersion}`} date={entryDate} onChanged={() => setRefreshKey((k) => k + 1)} />
       )}
 
       {phase === 'input' && !editingId && (
         <QuickEntryPanel
-          key={`quick:${entryDate}:${dataVersion}`}
+          key={`quick:${entryDate}:${dataVersion}:${quickVersion}`}
           date={entryDate}
           segment={segment === 'whole' ? null : segment}
-          onChanged={() => setRefreshKey((k) => k + 1)}
+          onChanged={() => {
+            setRefreshKey((k) => k + 1)
+            setSliderSaves((v) => v + 1)
+          }}
         />
       )}
 

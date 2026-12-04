@@ -46,11 +46,22 @@ export const ownChart = (metric: string) => `card:${metric}`
 // 0-100% axis.
 export const FX_WELLBEING = 'fx-wellbeing'
 export const FX_ILLNESS = 'fx-illness'
+// The evening check-in's section (hTA 16): hours worked and growth practices,
+// read from growth_checkins rather than tracks — so, like the two above, fixed
+// items with a home of their own that can still be moved onto any chart.
+export const FX_GROWTH = 'fx-growth'
 export const FIXED_HOSTS: { key: string; label: string }[] = [
   { key: FX_WELLBEING, label: 'Wellbeing & sleep' },
+  { key: FX_GROWTH, label: 'Work & growth' },
   { key: FX_ILLNESS, label: 'Illness & gut' },
 ]
-export const isFixedHost = (key: string) => key === FX_WELLBEING || key === FX_ILLNESS
+export const isFixedHost = (key: string) => key === FX_WELLBEING || key === FX_ILLNESS || key === FX_GROWTH
+
+// Not tracks.name values — the '~' keeps them from ever colliding with a metric
+// dictation could invent.
+export const WORK_ITEM = '~work'
+export const PRACTICES_ITEM = '~practices'
+export const isGrowthItem = (metric: string) => metric === WORK_ITEM || metric === PRACTICES_ITEM
 
 // Illness & gut's "Gut pain" is a mirror of the Stomach pain metric, which also
 // appears in its own category — a separate key so the mirror can be moved (or
@@ -67,22 +78,29 @@ export const FIXED_DEFAULTS: Record<string, { group: string; chart: string }> = 
   infection: { group: FX_ILLNESS, chart: 'illness' },
   [GUT_PAIN_MIRROR]: { group: FX_ILLNESS, chart: 'illness' },
   stool: { group: FX_ILLNESS, chart: 'illness' },
+  [WORK_ITEM]: { group: FX_GROWTH, chart: 'work-growth' },
+  [PRACTICES_ITEM]: { group: FX_GROWTH, chart: 'work-growth' },
 }
 export const FIXED_CHART_TITLES: Record<string, string> = {
   'energy-mood': 'Energy & mood',
   stress: 'Stress load',
   illness: 'Illness & gut',
+  'work-growth': 'Work & growth',
 }
 export const isFixedItem = (metric: string) => metric in FIXED_DEFAULTS
 
 export function chartMemberLabel(metric: string): string {
+  if (metric === WORK_ITEM) return 'Hours worked'
+  if (metric === PRACTICES_ITEM) return 'Growth practices'
   return metric === GUT_PAIN_MIRROR ? 'Gut pain' : labelForTrack(metric)
 }
 
 // Which way is good, for deciding whether a shared 0-10 axis is drawn upside down.
 // Stool is neither: 4 is ideal and both ends are bad, so it doesn't vote.
 export function directionOf(metric: string): 'low' | 'high' | 'neutral' {
-  if (metric === 'stool') return 'neutral'
+  // Hours worked is load, not a score — it doesn't vote either.
+  if (metric === 'stool' || metric === WORK_ITEM) return 'neutral'
+  if (metric === PRACTICES_ITEM) return 'high'
   if (metric === GUT_PAIN_MIRROR) return 'low'
   return isLowerBetter(metric) ? 'low' : 'high'
 }
@@ -95,6 +113,10 @@ export function axisKindFor(metric: string): AxisKind {
   // Bristol 1-7 has always been drawn on the shared 0-10 axis (with its ideal-4
   // line); the gut-pain mirror is a 0-10 pain score.
   if (metric === 'stool' || metric === GUT_PAIN_MIRROR) return 'rating'
+  // Hours worked are minutes like any duration (shown in hours); practices are a
+  // count per day, sharing an axis only with each other.
+  if (metric === WORK_ITEM) return 'duration'
+  if (metric === PRACTICES_ITEM) return 'count'
   if (kindForTrack(metric) === 'bool') return 'bool'
   const unit = scaleForTrack(metric, null).unit
   if (unit === 'min') return 'duration'

@@ -1,0 +1,23 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Health Tracker//Evening check-in//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Health Tracker
+BEGIN:VEVENT
+UID:evening-checkin-2100@health-tracker
+DTSTAMP:20261204T120000Z
+DTSTART:20261204T210000
+DURATION:PT10M
+RRULE:FREQ=DAILY
+SUMMARY:🌙 Evening check-in
+DESCRIPTION:Hours worked and what grew today. Open Health Tracker from your Home Screen → Log (the check-in sits above Sleep).\n\nhttps://leunammih.github.io/health-tracker/#log
+URL:https://leunammih.github.io/health-tracker/#log
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Evening check-in: hours worked and what grew today
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

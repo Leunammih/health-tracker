@@ -97,6 +97,9 @@ function runMigrations(target: Database): void {
   if (!hasColumn(target, 'supplements', 'paused_since')) {
     target.run('ALTER TABLE supplements ADD COLUMN paused_since TEXT')
   }
+  // v15: the evening check-in. growth_checkins is a NEW table, created by
+  // SCHEMA_SQL's CREATE TABLE IF NOT EXISTS above (also when replaceDb() replays it
+  // against a database pulled from Dropbox) — nothing existing is altered.
   // v13: how hard, alongside how long, for duration metrics.
   if (!hasColumn(target, 'tracks', 'intensity')) {
     target.run('ALTER TABLE tracks ADD COLUMN intensity INTEGER')
