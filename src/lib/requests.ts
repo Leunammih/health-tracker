@@ -123,12 +123,38 @@ function saveLocal(next: RequestsDoc) {
 
 // ---- Merge ----
 
+// Same request edited on both sides (e.g. Claude answered while he replied from
+// a stale copy): status/seen/prevStatus come from the newer `upd`, but messages
+// are a UNION — keyed by sender + time — so neither side's message is ever lost.
+// Screenshot `up` flags union too (once uploaded, always uploaded).
+const msgKey = (m: RequestMsg) => `${m.from}|${m.at}|${(m.text || '').slice(0, 40)}`
+
+function mergeItem(x: RequestItem, y: RequestItem): RequestItem {
+  const newer = (y.upd || 0) > (x.upd || 0) ? y : x
+  const msgs = new Map<string, RequestMsg>()
+  for (const m of [...(x.msgs ?? []), ...(y.msgs ?? [])]) {
+    const k = msgKey(m)
+    const cur = msgs.get(k)
+    if (!cur) {
+      msgs.set(k, m)
+      continue
+    }
+    const up = new Set([...cur.imgs, ...(m.imgs ?? [])].filter((i) => i.up).map((i) => i.id))
+    msgs.set(k, { ...cur, imgs: cur.imgs.map((i) => (up.has(i.id) ? { ...i, up: true } : i)) })
+  }
+  return {
+    ...newer,
+    upd: Math.max(x.upd || 0, y.upd || 0),
+    msgs: [...msgs.values()].sort((p, q) => (p.at || 0) - (q.at || 0)),
+  }
+}
+
 export function mergeDocs(a: RequestsDoc | null, b: RequestsDoc | null): RequestsDoc {
   const m = new Map<string, RequestItem>()
   for (const it of [...(a?.items ?? []), ...(b?.items ?? [])]) {
     if (!it || !it.id) continue
     const cur = m.get(it.id)
-    if (!cur || (it.upd || 0) > (cur.upd || 0)) m.set(it.id, it)
+    m.set(it.id, cur ? mergeItem(cur, it) : it)
   }
   return {
     items: [...m.values()].sort((x, y) => (y.created || 0) - (x.created || 0)),
@@ -136,8 +162,16 @@ export function mergeDocs(a: RequestsDoc | null, b: RequestsDoc | null): Request
   }
 }
 
-const sameItems = (a: RequestsDoc | null, b: RequestsDoc | null) =>
-  JSON.stringify(a?.items ?? []) === JSON.stringify(b?.items ?? [])
+// Key-order-independent comparison: the Mac pickup may write keys in another
+// order, which must not count as a change (or the app would re-upload forever).
+function canon(v: unknown): string {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
+  if (v && typeof v === 'object')
+    return '{' + Object.keys(v as object).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .map((k) => JSON.stringify(k) + ':' + canon((v as Record<string, unknown>)[k])).join(',') + '}'
+  return JSON.stringify(v ?? null)
+}
+const sameItems = (a: RequestsDoc | null, b: RequestsDoc | null) => canon(a?.items ?? []) === canon(b?.items ?? [])
 
 function parseRemote(bytes: Uint8Array): RequestsDoc | null {
   try {

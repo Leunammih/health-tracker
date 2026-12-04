@@ -11,9 +11,11 @@ Mac picks them up, builds the change, puts it live and answers in the same reque
   `{items:[{id, created, upd, status, seen?, prevStatus?, msgs:[{from:'me'|'claude', at, text,
   imgs:[{id, path, w, h, up}]}]}], updatedAt}`. All times are ms epoch. Statuses: `sending`
   `new` `working` `question` `done` `declined` `closed`.
-- **Merge rule:** items merge by `id`, and the newer `upd` wins. The app writes with a
-  revision check and re-merges if the file changed underneath it. The pickup re-reads right
-  before every write and changes only the items it touches.
+- **Merge rule:** items merge by `id`. For the same request on both sides, status, `seen`
+  and `prevStatus` come from the newer `upd`, but **messages are combined** (keyed by
+  `from` + `at`), so a reply and an answer written at the same time both survive. The app
+  writes with a revision check and re-merges if the file changed underneath it. The pickup
+  re-reads right before every write and changes only the items it touches.
 - **Schedule:** hourly from 07:00 to 22:00 local time (`7 7-22 * * *`). It only runs while
   the Claude desktop app is open; a run that was missed runs at the next launch.
 
@@ -31,21 +33,28 @@ Read its CLAUDE.md first and follow it (iteration loop, verify, build, push).
 Data: ~/Dropbox/Apps/Health Tracker private/requests.json (screenshots: same folder, at each
 img.path, e.g. requests/r…-1.jpg; view them with Read).
 
-1. Preconditions. Stop quietly (no changes, one-line note) if any of these hold:
-   - requests.json is missing, or no item has status "new".
-   - The Dropbox desktop app isn't running (pgrep -x Dropbox). Then the folder is stale:
-     say so in one line and stop.
-   - `git status --porcelain --untracked-files=no` shows changes. Another session is working
-     here; leave it alone.
-   - `git pull --ff-only` fails.
-   If "requests (… conflicted copy …).json" files exist next to requests.json, merge their
-   items into requests.json by id (newer upd wins) as part of your next write. Never delete
-   them; mention them in your note.
+1. Preconditions, in this order:
+   a. The Dropbox desktop app must be running (pgrep -x Dropbox). If not, the folder is
+      stale: say so in one line and stop.
+   b. If "requests (… conflicted copy …).json" files exist next to requests.json, merge
+      their items into requests.json now, before anything else (same merge rule as the app:
+      per id, status from the newer upd, msgs combined by from+at). Write it back if that
+      changed anything. Never delete the conflicted copies; mention them in your note.
+   c. Stop quietly (one-line note) if requests.json is missing or no item has status "new".
+   d. Stop and leave everything alone if another session is working here:
+      - `git status --porcelain --untracked-files=no` shows changes;
+      - after `git fetch`, local main is ahead of origin/main (someone's commits aren't
+        pushed yet, and your push would publish them);
+      - `git pull --ff-only` fails.
 
 2. Take ONE "new" item: the oldest by created. Read all its msgs and screenshots.
    Write back: status "working", a short msg {from:"claude", at:<now ms>, text, imgs:[]},
-   item.upd = now, top-level updatedAt = now. Always re-read requests.json right before
-   writing, change only this item, and write the whole file back as JSON.
+   item.upd = now, top-level updatedAt = now. Every write works like this:
+   1. Re-read requests.json right before writing.
+   2. Apply your change to the item as you just read it: append your msg, set the status
+      and upd. Keep every message already there, including any from him that are newer
+      than what you saw.
+   3. Change no other item, and write the whole file back as JSON.
 
 3. Decide.
    Ask instead: status "question", with the question as a claude msg. Do this when:
@@ -71,8 +80,10 @@ img.path, e.g. requests/r…-1.jpg; view them with Read).
       still-open items from the previous list (move them under its phone marker) instead
       of dropping them.
 
-5. Answer. Status "done", with a claude msg in plain, non-technical language (no commit,
-   branch, push, repo):
+5. Answer. Before you do, re-read the item: if he added a message after your "working"
+   note, read it first. Build it in if it's small, otherwise answer it in your message.
+   Status "done", with a claude msg in plain, non-technical language (no commit, branch,
+   push, repo):
    - one line on what changed;
    - "Settings → App version → Check for updates → Update" to get it;
    - 2–5 numbered taps to check it, with the result to expect.

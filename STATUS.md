@@ -1228,8 +1228,11 @@ app starts there.
   - **Transport** — Dropbox app folder, **not** `health.db` (that file syncs whole,
     newest wins, so a write from the Mac would be lost or would clobber the phone):
     `/requests.json` + `/requests/<id>-<n>.jpg` = `~/Dropbox/Apps/Health Tracker private/`
-    on the Mac. Writes: read → merge by id (newer `upd` wins) → upload in Dropbox
-    `update` mode at the rev read; 409 → re-read, merge, retry. Screenshots: JPEG ≤1600px
+    on the Mac. Writes: read → merge by id → upload in Dropbox `update` mode at the rev
+    read; 409 → re-read, merge, retry. Same request edited on both sides: status/`seen`
+    from the newer `upd`, **messages combined** (keyed `from`+`at`), so his reply and
+    Claude's answer written at the same moment both survive; comparison ignores key order
+    (no endless re-uploads when the Mac writes keys differently). Screenshots: JPEG ≤1600px
     on the device, held in IndexedDB (`ht-store`, keys `rq:<id>`) until uploaded,
     downloaded on demand. Syncs on app start, return to the app, tab open, every minute
     on the tab, and after each action. Code: `src/lib/requests.ts`, `src/tabs/RequestsTab.tsx`,
@@ -1249,6 +1252,8 @@ app starts there.
     `sending`→`new`; a write from "the Mac" injected between read and write → 409 → re-read
     → both items kept; Mac answers `question` → badge 2, chip, Claude bubble; reply →
     `new`; opening a `done` answer → `seen`, badge clears; Withdraw → Archived → Reopen.
+    Same-request race both ways (stale phone reply vs. Claude's "working"; stale Mac
+    "done" vs. his reply) → all four messages kept on both sides, 0 extra uploads after.
     Both themes, 375px. Found + fixed: text typed while a screenshot was still shrinking
     could be overwritten (now functional state updates). `tsc` + build clean, `__ht`
     absent from the production bundle. **Not testable here:** the real Dropbox round

@@ -15,6 +15,7 @@ import { dateSpine } from './dates'
 import { daysAgoISO } from './dates'
 import type { DiaryExtraction } from '../types'
 import { DropboxConflict } from '../sync/dropbox'
+import * as requests from './requests'
 import { setRequestsTransport, syncRequests, type RequestsDoc } from './requests'
 
 export function installDevtools(): void {
@@ -173,15 +174,16 @@ export function installDevtools(): void {
       const f = files.get('/requests.json')
       return f ? JSON.parse(new TextDecoder().decode(f.bytes)) : null
     },
-    rqRemoteWrite: (fn: (d: RequestsDoc) => void) => {
+    rqRemoteWrite: (fn: (d: RequestsDoc) => void, opts: { noSync?: boolean } = {}) => {
       const f = files.get('/requests.json')
       const d = f ? JSON.parse(new TextDecoder().decode(f.bytes)) : { items: [], updatedAt: 0 }
       fn(d)
       files.set('/requests.json', { bytes: new TextEncoder().encode(JSON.stringify(d)), rev: 'r' + ++revN })
-      return syncRequests()
+      return opts.noSync ? Promise.resolve() : syncRequests()
     },
     rqFiles: () => [...files.keys()],
     rqLog: () => log.slice(),
+    rq: requests, // the live module (send/reply/merge) for scripted tests
   }
   ;(window as unknown as Record<string, unknown>).__ht = { ...api, ...fake }
 }
