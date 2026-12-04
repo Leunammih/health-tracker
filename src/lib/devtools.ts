@@ -5,12 +5,17 @@
 //   __ht.seed()            fill the last 30 days with plausible sample data
 //   __ht.run(sql, params)  run any statement
 //   __ht.wipe()            clear every table
+//   __ht.fakeDropbox()     Requests tab against an in-memory "Dropbox" (rev-checked
+//                          writes, like the real one); __ht.rqRemote() reads it,
+//                          __ht.rqRemoteWrite(fn) edits it as the Mac pickup would
 import { getDb, persist } from '../db/sqlite'
 import { saveDiaryExtraction } from '../db/queries'
 import { uid } from './id'
 import { dateSpine } from './dates'
 import { daysAgoISO } from './dates'
 import type { DiaryExtraction } from '../types'
+import { DropboxConflict } from '../sync/dropbox'
+import { setRequestsTransport, syncRequests, type RequestsDoc } from './requests'
 
 export function installDevtools(): void {
   if (!import.meta.env.DEV) return
@@ -124,5 +129,59 @@ export function installDevtools(): void {
       location.reload()
     },
   }
-  ;(window as unknown as Record<string, unknown>).__ht = api
+  // In-memory stand-in for the Dropbox app folder, with real revision checks.
+  const files = new Map<string, { bytes: Uint8Array; rev: string }>()
+  let revN = 0
+  const log: string[] = []
+  const fake = {
+    fakeDropbox: (opts: { conflictOnce?: boolean } = {}) => {
+      let conflictOnce = !!opts.conflictOnce
+      setRequestsTransport({
+        ready: () => true,
+        get: async (path) => {
+          log.push('get ' + path)
+          const f = files.get(path)
+          return f ? { bytes: f.bytes, rev: f.rev } : null
+        },
+        putIfUnchanged: async (path, bytes, rev) => {
+          const f = files.get(path)
+          if (conflictOnce && path === '/requests.json') {
+            // Simulate the Mac writing between our read and our write.
+            conflictOnce = false
+            const cur = f ? JSON.parse(new TextDecoder().decode(f.bytes)) : { items: [], updatedAt: 0 }
+            cur.items.push({ id: 'rMAC', created: 1, upd: Date.now(), status: 'done', msgs: [{ from: 'claude', at: Date.now(), text: 'Written by the Mac mid-sync', imgs: [] }] })
+            files.set(path, { bytes: new TextEncoder().encode(JSON.stringify(cur)), rev: 'r' + ++revN })
+            log.push('CONFLICT injected')
+            throw new DropboxConflict()
+          }
+          if ((f ? f.rev : null) !== rev) {
+            log.push('conflict ' + path)
+            throw new DropboxConflict()
+          }
+          files.set(path, { bytes, rev: 'r' + ++revN })
+          log.push('put ' + path + ' rev r' + revN)
+          return 'r' + revN
+        },
+        put: async (path, bytes) => {
+          files.set(path, { bytes, rev: 'r' + ++revN })
+          log.push('put ' + path + ' (' + bytes.length + ' B)')
+        },
+      })
+      return 'fake Dropbox on'
+    },
+    rqRemote: () => {
+      const f = files.get('/requests.json')
+      return f ? JSON.parse(new TextDecoder().decode(f.bytes)) : null
+    },
+    rqRemoteWrite: (fn: (d: RequestsDoc) => void) => {
+      const f = files.get('/requests.json')
+      const d = f ? JSON.parse(new TextDecoder().decode(f.bytes)) : { items: [], updatedAt: 0 }
+      fn(d)
+      files.set('/requests.json', { bytes: new TextEncoder().encode(JSON.stringify(d)), rev: 'r' + ++revN })
+      return syncRequests()
+    },
+    rqFiles: () => [...files.keys()],
+    rqLog: () => log.slice(),
+  }
+  ;(window as unknown as Record<string, unknown>).__ht = { ...api, ...fake }
 }

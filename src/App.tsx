@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { initDb } from './db/sqlite'
 import { startSync, pullIfNewer } from './sync/manager'
 import { completeAuthFromRedirect } from './sync/dropbox'
@@ -8,15 +8,17 @@ import { loadCustomMetrics } from './lib/customMetrics'
 import { loadGroups } from './lib/groups'
 import { subscribeUpdate, applyUpdate } from './lib/appUpdate'
 import SyncBadge from './components/SyncBadge'
-import { IconHome, IconLog, IconMeal, IconChart, IconBrain, IconSettings } from './components/icons'
+import { IconHome, IconLog, IconMeal, IconChart, IconBrain, IconRequest, IconSettings } from './components/icons'
 import HomeTab from './tabs/HomeTab'
 import LogTab from './tabs/LogTab'
 import NutritionTab from './tabs/NutritionTab'
 import InsightsTab from './tabs/InsightsTab'
 import InterpretationTab from './tabs/InterpretationTab'
 import SettingsTab from './tabs/SettingsTab'
+import RequestsTab from './tabs/RequestsTab'
+import { attentionCount, getRequests, startRequestsSync, subscribeRequests } from './lib/requests'
 
-export type Tab = 'home' | 'log' | 'nutrition' | 'insights' | 'interpret' | 'settings'
+export type Tab = 'home' | 'log' | 'nutrition' | 'insights' | 'interpret' | 'requests' | 'settings'
 
 const TABS: { id: Tab; label: string; Icon: typeof IconLog }[] = [
   { id: 'home', label: 'Home', Icon: IconHome },
@@ -24,6 +26,7 @@ const TABS: { id: Tab; label: string; Icon: typeof IconLog }[] = [
   { id: 'nutrition', label: 'Meals', Icon: IconMeal },
   { id: 'insights', label: 'Insights', Icon: IconChart },
   { id: 'interpret', label: 'Patterns', Icon: IconBrain },
+  { id: 'requests', label: 'Requests', Icon: IconRequest },
   { id: 'settings', label: 'Settings', Icon: IconSettings },
 ]
 
@@ -31,7 +34,12 @@ export default function App() {
   const [ready, setReady] = useState(false)
   // `#log` opens straight on the Log page — the link in the 21:00 check-in reminder
   // (public/evening-checkin.ics) points there.
-  const [tab, setTab] = useState<Tab>(() => (typeof location !== 'undefined' && location.hash === '#log' ? 'log' : 'home'))
+  // `#requests` opens the Requests tab (handy as a bookmark for sending a change request).
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof location === 'undefined' ? 'home' : location.hash === '#log' ? 'log' : location.hash === '#requests' ? 'requests' : 'home',
+  )
+  // Badge on the Requests tab: Claude asked something, or answered and it's unread.
+  const rqAttention = useSyncExternalStore(subscribeRequests, () => attentionCount(getRequests()))
   const [needsKey, setNeedsKey] = useState(false)
   // A new build is downloaded and waiting. Never applied automatically — see
   // lib/appUpdate.ts for why.
@@ -57,6 +65,7 @@ export default function App() {
         console.error('Dropbox connect failed:', e)
       }
       startSync()
+      startRequestsSync()
       setNeedsKey(!loadSettings().anthropicKey)
       setReady(true)
       void pullIfNewer()
@@ -117,20 +126,26 @@ export default function App() {
         {tab === 'nutrition' && <NutritionTab />}
         {tab === 'insights' && <InsightsTab onOpenLog={() => setTab('log')} />}
         {tab === 'interpret' && <InterpretationTab />}
+        {tab === 'requests' && <RequestsTab />}
         {tab === 'settings' && <SettingsTab onSaved={() => setNeedsKey(!loadSettings().anthropicKey)} />}
       </main>
 
-      <nav className="safe-bottom sticky bottom-0 z-10 grid grid-cols-6 border-t border-ink-700 bg-ink-900/95 backdrop-blur">
+      <nav className="safe-bottom sticky bottom-0 z-10 grid grid-cols-7 border-t border-ink-700 bg-ink-900/95 backdrop-blur">
         {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`flex flex-col items-center gap-1 py-2.5 text-[11px] transition ${
+            className={`relative flex flex-col items-center gap-1 py-2.5 text-[10.5px] tracking-tight transition ${
               tab === id ? 'text-brand-400' : 'text-ink-400'
             }`}
           >
             <Icon width={22} height={22} />
             {label}
+            {id === 'requests' && rqAttention > 0 && (
+              <span className="absolute right-[18%] top-1.5 min-w-[16px] rounded-full bg-brand-500 px-1 text-center text-[10px] font-semibold leading-4 text-ink-900">
+                {rqAttention}
+              </span>
+            )}
           </button>
         ))}
       </nav>

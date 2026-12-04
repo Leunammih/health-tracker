@@ -78,6 +78,42 @@ export async function loadDbBlob(): Promise<Uint8Array | null> {
   return result
 }
 
+// Small key/value helpers on the same IndexedDB store, for other blobs that are
+// too big for localStorage (e.g. Requests-tab screenshots, keyed "rq:<id>").
+export async function idbPut(key: string, value: Blob | Uint8Array): Promise<void> {
+  const db = await openIdb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    tx.objectStore(STORE).put(value, key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+  db.close()
+}
+
+export async function idbGet<T = Blob>(key: string): Promise<T | null> {
+  const db = await openIdb()
+  const result = await new Promise<T | null>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly')
+    const req = tx.objectStore(STORE).get(key)
+    req.onsuccess = () => resolve((req.result as T) ?? null)
+    req.onerror = () => reject(req.error)
+  })
+  db.close()
+  return result
+}
+
+export async function idbDel(key: string): Promise<void> {
+  const db = await openIdb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite')
+    tx.objectStore(STORE).delete(key)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+  db.close()
+}
+
 // Remember the last synced ETag so we can detect remote changes cheaply.
 export function getSyncMeta(): { etag: string | null; lastSyncedAt: string | null } {
   return {

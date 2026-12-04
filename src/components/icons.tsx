@@ -54,6 +54,13 @@ export const IconSettings = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
+export const IconRequest = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
+    <path d="M12 8v4M10 10h4" />
+  </svg>
+)
+
 export const IconMic = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <rect x="9" y="3" width="6" height="11" rx="3" />
