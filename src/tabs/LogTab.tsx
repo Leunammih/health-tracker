@@ -7,6 +7,7 @@ import {
 } from '../db/queries'
 import { fmtDate, fmtDay, todayISO, dateSpine, daysAgoISO } from '../lib/dates'
 import { onDbChange, replaceDb } from '../db/sqlite'
+import { onRemoteApplied } from '../sync/manager'
 import { useWorkingDay } from '../lib/workingDay'
 import WorkingDayBar from '../components/WorkingDayBar'
 import MoveDaySheet from '../components/MoveDaySheet'
@@ -99,6 +100,17 @@ export default function LogTab() {
     // After the day switch has re-rendered the card.
     setTimeout(() => document.getElementById('evening-checkin')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
+
+  // Another device's changes were merged in by sync (sync/manager.ts): the cards
+  // re-read, so a check-in saved on the laptop shows here without leaving the page.
+  useEffect(
+    () =>
+      onRemoteApplied(() => {
+        setDataVersion((v) => v + 1)
+        setRefreshKey((k) => k + 1)
+      }),
+    [],
+  )
 
   // Undo restores the whole database as it was just before the move, so it is
   // only offered until anything else changes it — after that, restoring would

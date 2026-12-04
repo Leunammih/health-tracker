@@ -2,7 +2,7 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-12-04 (G-16 / hTA 16: evening check-in for work & growth, 21:00 calendar reminder)_
+_Last updated: 2026-12-04 (G-16 / hTA 16: evening check-in for work & growth, 21:00 calendar reminder; sync now merges instead of overwriting)_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
@@ -1218,6 +1218,36 @@ app starts there.
     growth chart, tap-a-day, ⇄ to Stress load and back → `chart_assignments`
     empty). `tsc` + build clean, no console errors.
 
+- **Sync: merge instead of overwrite (2026-12-04, hTA 16 follow-up)** — checking
+  that G-16's check-in syncs between devices turned up a general sync bug: Dropbox
+  held one whole file and each device uploaded its copy over it (`mode:
+  overwrite`), and on open downloaded Dropbox's copy over its own. With the phone
+  and the laptop both open, the last one to save silently erased the other's
+  changes — any table, not only the check-in; and a save that hadn't reached
+  Dropbox before the next open was thrown away by the pull.
+  - **`sync/merge.ts`** — three-way, row-level merge by primary key (every table
+    has one) against the **base**, the copy this device last agreed with Dropbox on
+    (new IndexedDB blob `health.base.db`). Changed on one side → that side's row
+    (incl. added / deleted); changed on both → later `updated_at` where the table
+    has one, else this device's; an edit beats a delete. `meta` merges per setting
+    (practice list, custom metrics, categories, goals). A unique-index clash (two
+    check-ins for one day created independently) keeps this device's row. No base
+    yet (first sync on this build) → union, so a deletion can come back once but
+    nothing logged is lost.
+  - **`sync/manager.ts`** — one `syncNow()` for both directions, serialised.
+    Uploads are conditional on Dropbox's rev (`mode: update`), so a stale device is
+    refused (409 → `SyncConflict`), merges, retries. A persisted dirty flag pushes a
+    change made just before the app closed on the next open. After a merge brings
+    rows in, the Log page's cards re-read (`onRemoteApplied`). Badge messages:
+    "Merging from Dropbox…", "Merged".
+  - **`tests/sync-e2e.cjs`** — two browser contexts against a fake Dropbox: the
+    check-in (hours, practices, minutes, note), the mirrored Meditation track and
+    the practice list (add + rename) reach the other device and its Log/Settings
+    UI; edits come back; both devices open at once; deletes propagate and stay
+    deleted; same check-in edited on both → later wins; a save made offline
+    survives the other device syncing meanwhile. 20/20 pass; on the old sync the
+    "both open" case fails (phone's check-in note lost).
+
 ## Check on your phone (current)
 _Replaced each iteration — this is the list for **G-16** (evening check-in). Schema v15:
 one new table, nothing existing changed._
@@ -1260,9 +1290,15 @@ one new table, nothing existing changed._
    green line = practices per day; under it "Worked N days, X h on average ·
    Practice days: …". Tap a day → jumps to that day's check-in on Log. ⇄ moves
    either line onto another chart, like the others.
-10. **Sync (new table).** After saving a check-in, the badge top right shows a
-    fresh sync; on your other device (laptop) the same check-in appears after it
-    pulls. Failure: the other device shows an empty card for that day.
+10. **Sync, both devices open (new — sync now merges).** Open the app on the phone
+    and on the laptop. On the phone: save a check-in (e.g. 6 h + a note). Then,
+    **without reloading the laptop**, change something there (a slider on Log, any
+    day) and wait for the badge to say **"Merged"**. On the laptop the check-in
+    card now shows the phone's 6 h and note. Reopen the phone app: your check-in is
+    still there **and** the laptop's slider change has arrived. Failure: either
+    device lost the other's change, or the badge shows a red error.
+11. **Sync, unchanged.** One device at a time works as before: save on the phone,
+    open the laptop → it's there. The badge says "Up to date" when nothing changed.
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
