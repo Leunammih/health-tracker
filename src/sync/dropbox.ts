@@ -176,24 +176,44 @@ export async function pullDb(): Promise<PullResult> {
   return { bytes: buf, rev, exists: true }
 }
 
-async function uploadFile(path: string, bytes: Uint8Array): Promise<string | null> {
+// The database on Dropbox changed since this device last read it: the upload was
+// refused rather than written over someone else's changes. sync/manager.ts merges
+// and tries again.
+export class SyncConflict extends Error {
+  constructor() {
+    super('Dropbox has a newer copy')
+    this.name = 'SyncConflict'
+  }
+}
+
+type WriteMode = 'overwrite' | 'add' | { '.tag': 'update'; update: string }
+
+async function uploadFile(path: string, bytes: Uint8Array, mode: WriteMode = 'overwrite'): Promise<string | null> {
   const token = await getAccessToken()
   const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/octet-stream',
-      'Dropbox-API-Arg': JSON.stringify({ path, mode: 'overwrite', mute: true }),
+      'Dropbox-API-Arg': JSON.stringify({ path, mode, autorename: false, mute: true }),
     },
     body: bytes.slice().buffer as ArrayBuffer,
   })
+  if (res.status === 409) {
+    const text = await res.text()
+    if (/conflict/i.test(text)) throw new SyncConflict()
+    throw new Error(`Dropbox upload failed: 409 ${text}`)
+  }
   if (!res.ok) throw new Error(`Dropbox upload failed: ${res.status}`)
   const json = (await res.json()) as { rev?: string }
   return json.rev ?? null
 }
 
-export async function pushDb(bytes: Uint8Array): Promise<string | null> {
-  return uploadFile(DB_FILE, bytes)
+// Uploads the database only if Dropbox still holds `parentRev` (or, with null, no
+// file at all) — never over a copy this device hasn't merged. Throws SyncConflict
+// otherwise.
+export async function pushDb(bytes: Uint8Array, parentRev: string | null): Promise<string | null> {
+  return uploadFile(DB_FILE, bytes, parentRev ? { '.tag': 'update', update: parentRev } : 'add')
 }
 
 // Upload a meal photo; returns its Dropbox path.

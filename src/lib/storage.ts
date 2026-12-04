@@ -55,27 +55,38 @@ function openIdb(): Promise<IDBDatabase> {
   })
 }
 
-export async function saveDbBlob(bytes: Uint8Array): Promise<void> {
+// The copy of the database this device last agreed with Dropbox on — the common
+// ancestor sync/merge.ts needs to tell "deleted here" from "added there".
+const BASE_KEY = 'health.base.db'
+
+export async function saveDbBlob(bytes: Uint8Array, key: string = DB_KEY): Promise<void> {
   const db = await openIdb()
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite')
-    tx.objectStore(STORE).put(bytes, DB_KEY)
+    tx.objectStore(STORE).put(bytes, key)
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)
   })
   db.close()
 }
 
-export async function loadDbBlob(): Promise<Uint8Array | null> {
+export async function loadDbBlob(key: string = DB_KEY): Promise<Uint8Array | null> {
   const db = await openIdb()
   const result = await new Promise<Uint8Array | null>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly')
-    const req = tx.objectStore(STORE).get(DB_KEY)
+    const req = tx.objectStore(STORE).get(key)
     req.onsuccess = () => resolve((req.result as Uint8Array) ?? null)
     req.onerror = () => reject(req.error)
   })
   db.close()
   return result
+}
+
+export function saveBaseBlob(bytes: Uint8Array): Promise<void> {
+  return saveDbBlob(bytes, BASE_KEY)
+}
+export function loadBaseBlob(): Promise<Uint8Array | null> {
+  return loadDbBlob(BASE_KEY)
 }
 
 // Remember the last synced ETag so we can detect remote changes cheaply.

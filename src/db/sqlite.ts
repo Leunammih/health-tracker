@@ -1,4 +1,4 @@
-// SQLite (via sql.js WASM) held in memory, persisted to IndexedDB, and synced to Nextcloud.
+// SQLite (via sql.js WASM) held in memory, persisted to IndexedDB, and synced to Dropbox.
 import type { Database, SqlJsStatic } from 'sql.js'
 import * as sqlJsNs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
@@ -135,11 +135,12 @@ function isValidSqliteBytes(bytes: Uint8Array): boolean {
   return true
 }
 
-// Replace the in-memory DB with bytes from Nextcloud sync or a manual .db import.
-// Builds and validates the replacement before touching the live `db` — a bad
-// file (empty, HTML error page, wrong path, unrelated file) must never corrupt
-// the working local database, since every query after that would fail.
-export async function replaceDb(bytes: Uint8Array): Promise<void> {
+// Opens a database file as a separate, detached copy, brought up to the current
+// schema (tables and columns a newer build added) — the same preparation the live
+// database gets. Used by replaceDb() and by the sync merge (sync/merge.ts), which
+// reads the Dropbox copy and the last-synced copy side by side with the live one.
+// The caller owns the returned Database and must close() it.
+export async function openPrepared(bytes: Uint8Array): Promise<Database> {
   if (!isValidSqliteBytes(bytes)) {
     throw new Error('That file is empty or not a valid SQLite database — ignoring it, your existing data is untouched.')
   }
@@ -152,6 +153,15 @@ export async function replaceDb(bytes: Uint8Array): Promise<void> {
     next.close()
     throw e
   }
+  return next
+}
+
+// Replace the in-memory DB with bytes from Dropbox sync or a manual .db import.
+// Builds and validates the replacement before touching the live `db` — a bad
+// file (empty, HTML error page, wrong path, unrelated file) must never corrupt
+// the working local database, since every query after that would fail.
+export async function replaceDb(bytes: Uint8Array): Promise<void> {
+  const next = await openPrepared(bytes)
   db?.close()
   db = next
   await saveDbBlob(bytes)
