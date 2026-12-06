@@ -1332,12 +1332,17 @@ existing changed._
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
-- 🔶 **req1** — switch on the Requests pickup (G-17): a local scheduled task, hourly
-  07:00-22:00, prompt in `docs/REQUESTS-PICKUP.md`. It needs the Mac's Dropbox desktop app
-  running (quit since 2026-11-04). (a) restart Dropbox + open at login — recommended;
-  (b) the task talks to the Dropbox API itself (refresh token in the API Keys folder,
-  one-time sign-in on the Mac). Created only on his `go req1`.
-- 🟦 **phone21** — phone report on **G-17** (Requests tab, checklist above).
+- ✅ **req1** — answered 2026-12-04 via the master: **(b)**, the pickup talks to Dropbox
+  directly → `tools/hta-requests.mjs` (commit `bcd1a76`), prompt adjusted (`2d022ed`).
+- 🟦 **dbx1** — one-time Dropbox sign-in on the Mac: Terminal tab running
+  `node tools/hta-requests.mjs auth` in the hTA folder → paste the App key (app: Settings →
+  Dropbox app key) → Allow in the browser → paste the code. Writes
+  `~/Documents/Documents/API Keys/Dropbox hTA.key`. Then the hourly task
+  `hta-requests-pickup` gets created (on his `go req1` in hTA 17) and tested once.
+- 🔶 **cloud1** — should the pickup later move to a cloud routine (runs with the Mac off),
+  which means storing the Dropbox sign-in in a cloud environment variable? Not decided.
+- ✅ **phone21** (G-17) — answered 2026-12-04 via the master: request + screenshot reached
+  Dropbox ("I see it", "Seems to work"). His first real request is waiting there.
 - ✅ **dedicated1** — answered 2026-10-30: **(a)**, behaviour travels with the item → built as G-15.
 - 🟦 **dupes1** — delete the duplicate 2026-08-05 chicken soup and one 2026-07-19
   quinoa bowl (Meals tab), and the "No supplements in the last four days" event
@@ -1511,9 +1516,9 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel:** `go req1` to switch on the Requests pickup (then test it once
-end to end on a harmless request), the phone report for G-17 (phone21) and G-16 (phone20),
-and the 21:00 reminder (cal1).
+**Waiting on Immanuel:** the one-time Dropbox sign-in on the Mac (dbx1) and his
+confirmation to create the hourly pickup task; then one end-to-end run (his first real
+request is already waiting). Also open: phone20 (G-16), cal1, cloud1.
 
 G-17 (2026-12-04, hTA 17): Requests tab — feature requests / bug reports with screenshots,
 stored as `requests.json` in the Dropbox app folder, answered in place by a scheduled
