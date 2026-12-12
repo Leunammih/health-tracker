@@ -5,18 +5,18 @@
 //   __ht.seed()            fill the last 30 days with plausible sample data
 //   __ht.run(sql, params)  run any statement
 //   __ht.wipe()            clear every table
-//   __ht.fakeDropbox()     Requests tab against an in-memory "Dropbox" (rev-checked
-//                          writes, like the real one); __ht.rqRemote() reads it,
-//                          __ht.rqRemoteWrite(fn) edits it as the Mac pickup would
+//   __ht.fakeGithub()      Requests tab against an in-memory GitHub repo (answers
+//                          api.github.com with the real status codes);
+//                          __ht.rqRemote() reads it, __ht.rqRemoteWrite(fn) edits
+//                          it as the pickup would
 import { getDb, persist } from '../db/sqlite'
 import { saveDiaryExtraction } from '../db/queries'
 import { uid } from './id'
 import { dateSpine } from './dates'
 import { daysAgoISO } from './dates'
 import type { DiaryExtraction } from '../types'
-import { DropboxConflict } from '../sync/dropbox'
 import * as requests from './requests'
-import { setRequestsTransport, syncRequests, type RequestsDoc } from './requests'
+import { syncRequests, type RequestsDoc } from './requests'
 
 export function installDevtools(): void {
   if (!import.meta.env.DEV) return
@@ -130,45 +130,68 @@ export function installDevtools(): void {
       location.reload()
     },
   }
-  // In-memory stand-in for the Dropbox app folder, with real revision checks.
+  // In-memory stand-in for the private requests repo (and, for the one-time move,
+  // the Dropbox folder): answers at fetch level, so sync/github.ts itself is tested.
   const files = new Map<string, { bytes: Uint8Array; rev: string }>()
+  const dropbox = new Map<string, Uint8Array>()
   let revN = 0
   const log: string[] = []
   const fake = {
-    fakeDropbox: (opts: { conflictOnce?: boolean } = {}) => {
+    // access: what the pasted key can do. conflictOnce: the pickup writes between
+    // the app's read and its write.
+    fakeGithub: (opts: { conflictOnce?: boolean; access?: 'write' | 'read' | 'none' | 'revoked' } = {}) => {
       let conflictOnce = !!opts.conflictOnce
-      setRequestsTransport({
-        ready: () => true,
-        get: async (path) => {
-          log.push('get ' + path)
-          const f = files.get(path)
-          return f ? { bytes: f.bytes, rev: f.rev } : null
-        },
-        putIfUnchanged: async (path, bytes, rev) => {
-          const f = files.get(path)
-          if (conflictOnce && path === '/requests.json') {
-            // Simulate the Mac writing between our read and our write.
-            conflictOnce = false
-            const cur = f ? JSON.parse(new TextDecoder().decode(f.bytes)) : { items: [], updatedAt: 0 }
-            cur.items.push({ id: 'rMAC', created: 1, upd: Date.now(), status: 'done', msgs: [{ from: 'claude', at: Date.now(), text: 'Written by the Mac mid-sync', imgs: [] }] })
-            files.set(path, { bytes: new TextEncoder().encode(JSON.stringify(cur)), rev: 'r' + ++revN })
-            log.push('CONFLICT injected')
-            throw new DropboxConflict()
-          }
-          if ((f ? f.rev : null) !== rev) {
-            log.push('conflict ' + path)
-            throw new DropboxConflict()
-          }
-          files.set(path, { bytes, rev: 'r' + ++revN })
-          log.push('put ' + path + ' rev r' + revN)
-          return 'r' + revN
-        },
-        put: async (path, bytes) => {
-          files.set(path, { bytes, rev: 'r' + ++revN })
-          log.push('put ' + path + ' (' + bytes.length + ' B)')
-        },
-      })
-      return 'fake Dropbox on'
+      const access = opts.access ?? 'write'
+      const w = window as unknown as { __realFetch?: typeof fetch }
+      const real = (w.__realFetch ??= window.fetch.bind(window))
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+        if (url.host === 'content.dropboxapi.com') {
+          const { path } = JSON.parse(new Headers(init?.headers).get('Dropbox-API-Arg')!)
+          log.push('dropbox get ' + path)
+          const b = dropbox.get(path)
+          return b ? new Response(b.slice().buffer as ArrayBuffer) : json(409, {})
+        }
+        if (url.host === 'api.dropboxapi.com') return json(200, { access_token: 'x', expires_in: 3600 })
+        if (url.host !== 'api.github.com') return real(input, init)
+        const rest = decodeURIComponent(url.pathname.split('/').slice(4).join('/'))
+        const method = init?.method ?? 'GET'
+        log.push(`${method} ${rest || '(repo)'}`)
+        if (access === 'revoked') return json(401, {})
+        if (access === 'none') return json(404, {})
+        if (!rest) return json(200, { private: true })
+        if (rest.startsWith('git/blobs/')) {
+          const f = [...files.values()].find((x) => x.rev === rest.slice(10))
+          return f ? new Response(f.bytes.slice().buffer as ArrayBuffer) : json(404, {})
+        }
+        const path = rest.slice('contents'.length)
+        const f = files.get(path)
+        if (method === 'GET') {
+          if (f) return json(200, { sha: f.rev, path: path.slice(1) })
+          const inside = [...files.keys()].filter((k) => k.startsWith(path + '/'))
+          return inside.length ? json(200, inside.map((k) => ({ path: k.slice(1) }))) : json(404, {})
+        }
+        if (access === 'read') return json(403, {})
+        const { content, sha } = JSON.parse(String(init?.body))
+        if (conflictOnce && path === '/requests.json') {
+          conflictOnce = false
+          const cur = f ? JSON.parse(new TextDecoder().decode(f.bytes)) : { items: [], updatedAt: 0 }
+          cur.items.push({ id: 'rCLOUD', created: 1, upd: Date.now(), status: 'done', msgs: [{ from: 'claude', at: Date.now(), text: 'Written by the pickup mid-sync', imgs: [] }] })
+          files.set(path, { bytes: new TextEncoder().encode(JSON.stringify(cur)), rev: 'r' + ++revN })
+          log.push('CONFLICT injected')
+        }
+        const now = files.get(path)
+        if (now && !sha) return json(422, { message: '"sha" wasn\'t supplied.' })
+        if ((now?.rev ?? undefined) !== sha) return json(409, {})
+        files.set(path, { bytes: Uint8Array.from(atob(content), (c) => c.charCodeAt(0)), rev: 'r' + ++revN })
+        log.push('stored ' + path + ' r' + revN)
+        return json(now ? 200 : 201, {})
+      }
+      return 'fake GitHub on (access: ' + access + ')'
+    },
+    rqDropboxFile: (path: string, body: string | Uint8Array) => {
+      dropbox.set(path, typeof body === 'string' ? new TextEncoder().encode(body) : body)
     },
     rqRemote: () => {
       const f = files.get('/requests.json')

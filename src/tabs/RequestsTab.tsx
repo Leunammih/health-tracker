@@ -6,6 +6,8 @@ import {
   STATUS_LABEL,
   addDraftImage,
   closeRequest,
+  connectRequests,
+  disconnectRequests,
   dropDraftImage,
   getRequests,
   getRequestsSyncInfo,
@@ -17,11 +19,11 @@ import {
   saveDraft,
   sendRequest,
   subscribeRequests,
-  syncReady,
   syncRequests,
   type Draft,
   type RequestItem,
 } from '../lib/requests'
+import { NEW_TOKEN_URL, REQUESTS_REPO_NAME } from '../sync/github'
 
 function useRequests() {
   const d = useSyncExternalStore(subscribeRequests, getRequests)
@@ -160,13 +162,70 @@ function RequestCard({ it }: { it: RequestItem }) {
   )
 }
 
+// One-time setup per device: a GitHub key that opens only the private requests repo.
+function ConnectBox({ problem }: { problem: string }) {
+  const [key, setKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await connectRequests(key)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(/Failed to fetch|Load failed|NetworkError/i.test(msg) ? 'No connection to GitHub right now. Please try again.' : msg)
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="card space-y-3 !border-brand-500/60" id="rq-connect">
+      <div className="font-medium text-cream">Connect this device (once)</div>
+      <p className="text-sm text-ink-400">
+        Your requests wait in a private folder on GitHub until Claude picks them up. Your health data stays in Dropbox. Until this is
+        connected, requests are kept on this device.
+      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-400">
+        <li>
+          Open{' '}
+          <a className="text-brand-500 underline" href={NEW_TOKEN_URL} target="_blank" rel="noreferrer">
+            this GitHub page
+          </a>{' '}
+          and sign in if asked.
+        </li>
+        <li>
+          Under <strong>Repository access</strong> choose <strong>Only select repositories</strong> and pick{' '}
+          <strong>{REQUESTS_REPO_NAME}</strong>.
+        </li>
+        <li>
+          Tap <strong>Generate token</strong> and copy the code (it starts with github_pat_).
+        </li>
+        <li>Paste it here:</li>
+      </ol>
+      <input
+        id="rq-key"
+        type="password"
+        autoComplete="off"
+        className="field text-sm"
+        placeholder="github_pat_…"
+        value={key}
+        onChange={(e) => setKey(e.target.value)}
+      />
+      {(error || problem) && <div className="warn-box">{error || problem}</div>}
+      <button type="button" className="btn-primary w-full !py-2 text-sm" disabled={!key.trim() || busy} onClick={() => void submit()}>
+        {busy ? 'Connecting…' : 'Connect'}
+      </button>
+    </div>
+  )
+}
+
 export default function RequestsTab() {
   const { doc, info } = useRequests()
   const [draft, setDraftState] = useState<Draft>(() => loadDraft())
   const [note, setNote] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const ready = syncReady()
+  const ready = !info.needsKey
 
   // Always update from the latest draft (a screenshot can finish shrinking while
   // he is still typing — a stale copy would drop the newer text).
@@ -220,7 +279,7 @@ export default function RequestsTab() {
     if (!draft.text.trim() && !draft.imgs.length) return
     sendRequest(draft)
     setDraft(() => ({ text: '', imgs: [] }))
-    setNote(ready ? 'Sent. Claude picks it up on the next check.' : 'Saved on this phone. Connect Dropbox in Settings so it reaches Claude.')
+    setNote(ready ? 'Sent. Claude picks it up on the next check.' : 'Saved on this device. Connect it above so it reaches Claude.')
     setTimeout(() => setNote(''), 6000)
   }
 
@@ -234,13 +293,11 @@ export default function RequestsTab() {
         <h2 className="font-serif text-2xl text-cream">Ask Claude for a change</h2>
         <p className="mt-1 text-sm text-ink-400">
           Describe what the Health Tracker should do differently, or what's broken. Add screenshots if they help. Claude checks for new
-          requests every hour from 7:00 to 22:00 while the Mac is on, builds the change, puts it live and answers here.
+          requests every hour from 7:00 to 22:00, builds the change, puts it live and answers here.
         </p>
       </div>
 
-      {!ready && (
-        <div className="warn-box">Dropbox isn't connected on this device, so requests stay here until it is (Settings → Dropbox).</div>
-      )}
+      {!ready && <ConnectBox problem={info.message} />}
 
       <div className="card space-y-3">
         <textarea
@@ -330,6 +387,15 @@ export default function RequestsTab() {
             </div>
           )}
         </div>
+      )}
+
+      {ready && (
+        <p className="text-xs text-ink-400">
+          Connected to your private requests folder on GitHub.{' '}
+          <button type="button" className="underline" onClick={disconnectRequests}>
+            Disconnect this device
+          </button>
+        </p>
       )}
     </div>
   )

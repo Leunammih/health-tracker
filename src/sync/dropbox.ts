@@ -203,16 +203,8 @@ export async function pushPhoto(bytes: Uint8Array, filename: string): Promise<st
   return path
 }
 
-// ---- Generic files in the app folder (used by the Requests tab) ----
-
-// Thrown when an upload with mode "update" finds the file has changed since `rev`.
-export class DropboxConflict extends Error {
-  constructor() {
-    super('Dropbox file changed since it was read')
-  }
-}
-
-// Download any file in the app folder; null if it doesn't exist.
+// Download any file in the app folder; null if it doesn't exist. (The Requests tab
+// uses it once per device, to move requests that were still waiting in Dropbox.)
 export async function getFile(path: string): Promise<{ bytes: Uint8Array; rev: string | null } | null> {
   const token = await getAccessToken()
   const res = await fetch('https://content.dropboxapi.com/2/files/download', {
@@ -225,32 +217,6 @@ export async function getFile(path: string): Promise<{ bytes: Uint8Array; rev: s
   const meta = res.headers.get('dropbox-api-result')
   const rev = meta ? (JSON.parse(meta) as { rev?: string }).rev ?? null : null
   return { bytes, rev }
-}
-
-// Upload without clobbering: with `rev` the write only succeeds if the file is
-// still at that revision; with `rev === null` it only succeeds if no file exists.
-// Either way a lost race throws DropboxConflict so the caller can re-read and merge.
-export async function putFileIfUnchanged(path: string, bytes: Uint8Array, rev: string | null): Promise<string | null> {
-  const token = await getAccessToken()
-  const mode = rev ? { '.tag': 'update', update: rev } : { '.tag': 'add' }
-  const res = await fetch('https://content.dropboxapi.com/2/files/upload', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/octet-stream',
-      'Dropbox-API-Arg': JSON.stringify({ path, mode, autorename: false, mute: true }),
-    },
-    body: bytes.slice().buffer as ArrayBuffer,
-  })
-  if (res.status === 409) throw new DropboxConflict()
-  if (!res.ok) throw new Error(`Dropbox upload failed: ${res.status}`)
-  const json = (await res.json()) as { rev?: string }
-  return json.rev ?? null
-}
-
-// Plain overwrite, for write-once files such as screenshots.
-export async function putFile(path: string, bytes: Uint8Array): Promise<void> {
-  await uploadFile(path, bytes)
 }
 
 // Lightweight check for the Settings screen.

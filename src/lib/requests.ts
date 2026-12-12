@@ -5,24 +5,29 @@
 // whole (newest copy wins), so anything Claude wrote into it from the Mac would
 // be overwritten by the phone, or overwrite the phone's health data.
 //
-//   Dropbox app folder (= ~/Dropbox/Apps/Health Tracker private/ on the Mac)
+//   private GitHub repo "health-tracker-requests" (sync/github.ts)
 //     /requests.json                 the whole list, merged by id
 //     /requests/<id>-<n>.jpg         screenshots, shrunk on the device first
+//
+// A repo of its own, not Dropbox: Claude's pickup runs in the cloud, and a Dropbox
+// sign-in there would also open health.db. (Until 2026-12-13 requests did wait in
+// Dropbox; moveFromDropbox() brings those over once per device.)
 //
 // Both the app and Claude write requests.json. Every write is
 // read → merge by id (newer `upd` wins) → upload only if the file is still at
 // the revision we read; a lost race re-reads and merges again. Nobody clobbers.
-import { getFile, putFile, putFileIfUnchanged, DropboxConflict, isConfigured } from '../sync/dropbox'
+import { getFile as getDropboxFile, isConfigured as dropboxConnected } from '../sync/dropbox'
+import { RequestsAuthError, RequestsConflict, connect, disconnect, getFile, isConnected, listFolder, putFileIfUnchanged, putFileOnce } from '../sync/github'
 import { idbDel, idbGet, idbPut } from './storage'
 
 export type RequestStatus = 'sending' | 'new' | 'working' | 'question' | 'done' | 'declined' | 'closed'
 
 export interface RequestImage {
   id: string
-  path: string // relative to the app folder, e.g. "requests/r1abc-1.jpg"
+  path: string // relative to the repo, e.g. "requests/r1abc-1.jpg"
   w: number
   h: number
-  up: boolean // uploaded to Dropbox yet
+  up: boolean // uploaded yet
 }
 
 export interface RequestMsg {
@@ -60,29 +65,8 @@ export const STATUS_LABEL: Record<RequestStatus, [string, string]> = {
 const REMOTE_JSON = '/requests.json'
 const DOC_KEY = 'ht.requests.v1'
 const DRAFT_KEY = 'ht.requests.draft'
+const MOVED_KEY = 'ht.requests.movedFromDropbox'
 const imgKey = (id: string) => `rq:${id}`
-
-// ---- Transport (swappable so DEV can test the merge/conflict path offline) ----
-
-export interface RequestsTransport {
-  ready(): boolean
-  get(path: string): Promise<{ bytes: Uint8Array; rev: string | null } | null>
-  putIfUnchanged(path: string, bytes: Uint8Array, rev: string | null): Promise<string | null>
-  put(path: string, bytes: Uint8Array): Promise<void>
-}
-
-const dropboxTransport: RequestsTransport = {
-  ready: () => isConfigured(),
-  get: getFile,
-  putIfUnchanged: putFileIfUnchanged,
-  put: putFile,
-}
-
-let transport: RequestsTransport = dropboxTransport
-export function setRequestsTransport(t: RequestsTransport | null): void {
-  transport = t ?? dropboxTransport
-}
-export const syncReady = () => transport.ready()
 
 // ---- Local state + subscribers ----
 
@@ -97,8 +81,9 @@ function loadDoc(): RequestsDoc {
 }
 
 let doc: RequestsDoc = loadDoc()
-export type SyncInfo = { state: 'idle' | 'syncing' | 'error' | 'off'; message: string; at: number | null }
-let info: SyncInfo = { state: 'idle', message: '', at: null }
+// needsKey: not connected, or GitHub refused the key — show the connect box.
+export type SyncInfo = { state: 'idle' | 'syncing' | 'error' | 'off'; message: string; at: number | null; needsKey: boolean }
+let info: SyncInfo = { state: 'idle', message: '', at: null, needsKey: !isConnected() }
 const subs = new Set<() => void>()
 
 function emit() {
@@ -162,7 +147,7 @@ export function mergeDocs(a: RequestsDoc | null, b: RequestsDoc | null): Request
   }
 }
 
-// Key-order-independent comparison: the Mac pickup may write keys in another
+// Key-order-independent comparison: the pickup may write keys in another
 // order, which must not count as a change (or the app would re-upload forever).
 function canon(v: unknown): string {
   if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
@@ -309,15 +294,15 @@ export const attentionCount = (d: RequestsDoc = doc) =>
 
 const urlCache = new Map<string, string>()
 
-// Object URL for a screenshot: from this device if it has it, else from Dropbox
+// Object URL for a screenshot: from this device if it has it, else from GitHub
 // (then cached on the device). null if it isn't reachable right now.
 export async function imageUrl(img: { id: string; path?: string; up?: boolean }): Promise<string | null> {
   const hit = urlCache.get(img.id)
   if (hit) return hit
   let blob = await idbGet<Blob>(imgKey(img.id)).catch(() => null)
-  if (!blob && img.up && img.path && transport.ready()) {
+  if (!blob && img.up && img.path && isConnected()) {
     try {
-      const f = await transport.get('/' + img.path)
+      const f = await getFile('/' + img.path)
       if (f) {
         blob = new Blob([f.bytes.slice().buffer as ArrayBuffer], { type: 'image/jpeg' })
         await idbPut(imgKey(img.id), blob).catch(() => {})
@@ -369,7 +354,7 @@ async function uploadPendingImages(): Promise<boolean> {
         if (im.up) continue
         const blob = await idbGet<Blob>(imgKey(im.id)).catch(() => null)
         if (!blob) continue
-        await transport.put('/' + im.path, new Uint8Array(await blob.arrayBuffer()))
+        await putFileOnce('/' + im.path, new Uint8Array(await blob.arrayBuffer()))
         im.up = true
         ch = true
       }
@@ -388,43 +373,93 @@ async function uploadPendingImages(): Promise<boolean> {
   return changed
 }
 
+// Once per device: requests sent before 2026-12-13 waited in Dropbox, so their
+// screenshots are marked `up` but GitHub doesn't have them. Bring both over. The
+// Dropbox copies stay where they are. Safe to repeat; if Dropbox can't be reached it
+// goes on with what this device has and tries again next time.
+async function moveFromDropbox(): Promise<void> {
+  if (localStorage.getItem(MOVED_KEY)) return
+  let complete = true
+  const fromDropbox = async (path: string) => {
+    if (!dropboxConnected()) return null
+    try {
+      return (await getDropboxFile(path))?.bytes ?? null
+    } catch {
+      complete = false
+      return null
+    }
+  }
+  const old = await fromDropbox(REMOTE_JSON)
+  const oldDoc = old ? parseRemote(old) : null
+  if (oldDoc) {
+    const merged = mergeDocs(doc, oldDoc)
+    if (!sameItems(merged, doc)) saveLocal(merged)
+  }
+  const shots = doc.items.flatMap((it) => it.msgs.flatMap((m) => m.imgs)).filter((im) => im.up)
+  if (shots.length) {
+    const there = await listFolder('/requests')
+    for (const im of shots) {
+      if (there.has(im.path)) continue
+      const blob = await idbGet<Blob>(imgKey(im.id)).catch(() => null)
+      const bytes = blob ? new Uint8Array(await blob.arrayBuffer()) : await fromDropbox('/' + im.path)
+      if (bytes) await putFileOnce('/' + im.path, bytes)
+    }
+  }
+  if (complete) localStorage.setItem(MOVED_KEY, '1')
+}
+
 async function syncOnce(): Promise<void> {
-  if (!transport.ready()) {
-    info = { state: 'off', message: 'Dropbox is not connected on this device', at: info.at }
+  if (!isConnected()) {
+    info = { state: 'off', message: '', at: info.at, needsKey: true }
     emit()
     return
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    info = { state: 'error', message: 'Offline — will send when you are back online', at: info.at }
+    info = { ...info, state: 'error', message: 'Offline — will send when you are back online' }
     emit()
     return
   }
   info = { ...info, state: 'syncing', message: 'Checking…' }
   emit()
   try {
+    await moveFromDropbox()
     await uploadPendingImages()
     for (let attempt = 0; attempt < 4; attempt++) {
-      const f = await transport.get(REMOTE_JSON)
+      const f = await getFile(REMOTE_JSON)
       const remote = f ? parseRemote(f.bytes) : null
-      if (f && !remote) throw new Error('requests.json in Dropbox could not be read — left untouched')
+      if (f && !remote) throw new Error('requests.json could not be read — left untouched')
       const merged = mergeDocs(doc, remote)
       if (!sameItems(merged, doc)) saveLocal(merged)
       if (remote && sameItems(merged, remote)) break
       if (!f && merged.items.length === 0) break // nothing to say yet — don't create an empty file
       try {
         const out = { items: merged.items, updatedAt: Math.max(merged.updatedAt, Date.now()) }
-        await transport.putIfUnchanged(REMOTE_JSON, new TextEncoder().encode(JSON.stringify(out, null, 1)), f ? f.rev : null)
+        await putFileIfUnchanged(REMOTE_JSON, new TextEncoder().encode(JSON.stringify(out, null, 1)), f ? f.rev : null)
         break
       } catch (e) {
-        if (e instanceof DropboxConflict && attempt < 3) continue // someone else wrote — re-read and merge
+        if (e instanceof RequestsConflict && attempt < 3) continue // someone else wrote — re-read and merge
         throw e
       }
     }
-    info = { state: 'idle', message: 'Up to date', at: Date.now() }
+    info = { state: 'idle', message: 'Up to date', at: Date.now(), needsKey: false }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    info = { state: 'error', message: /Failed to fetch|NetworkError/i.test(msg) ? 'Offline — will retry' : msg, at: info.at }
+    info = { state: 'error', message: /Failed to fetch|NetworkError/i.test(msg) ? 'Offline — will retry' : msg, at: info.at, needsKey: e instanceof RequestsAuthError }
   }
+  emit()
+}
+
+// ---- Connecting this device ----
+
+export async function connectRequests(key: string): Promise<void> {
+  await connect(key)
+  info = { state: 'idle', message: '', at: null, needsKey: false }
+  emit()
+  await syncRequests()
+}
+export function disconnectRequests(): void {
+  disconnect()
+  info = { state: 'off', message: '', at: null, needsKey: true }
   emit()
 }
 
