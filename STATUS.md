@@ -1334,13 +1334,13 @@ existing changed._
 Codes still awaiting Immanuel. Remove each as it is answered.
 - ✅ **req1** — answered 2026-12-04 via the master: **(b)**, the pickup talks to Dropbox
   directly → `tools/hta-requests.mjs` (commit `bcd1a76`), prompt adjusted (`2d022ed`).
-- 🟦 **dbx1** — one-time Dropbox sign-in on the Mac: Terminal tab running
-  `node tools/hta-requests.mjs auth` in the hTA folder → paste the App key (app: Settings →
-  Dropbox app key) → Allow in the browser → paste the code. Writes
-  `~/Documents/Documents/API Keys/Dropbox hTA.key`. Then the hourly task
-  `hta-requests-pickup` gets created (on his `go req1` in hTA 17) and tested once.
-- 🔶 **cloud1** — should the pickup later move to a cloud routine (runs with the Mac off),
-  which means storing the Dropbox sign-in in a cloud environment variable? Not decided.
+- ⏸ **dbx1** — parked 2026-12-12: the Mac Dropbox sign-in isn't needed if host1 → a. He
+  wants the pickup to run without Claude Code open on the Mac, which a Mac task can't do.
+- 🔶 **host1** (replaces cloud1) — where requests wait for a cloud pickup: (a) private GitHub
+  repo only for requests, as the Day Planner does, no secret in the cloud, needs one
+  repo-limited GitHub token on the phone — recommended; (b) stay on Dropbox, whose sign-in
+  in the cloud also opens `health.db`; (c) Mac sign-in after all. Comparison, incl. Google
+  Drive and hosting other people's data: `docs/HOSTING-OPTIONS.md` (local, not committed).
 - ✅ **phone21** (G-17) — answered 2026-12-04 via the master: request + screenshot reached
   Dropbox ("I see it", "Seems to work"). His first real request is waiting there.
 - ✅ **dedicated1** — answered 2026-10-30: **(a)**, behaviour travels with the item → built as G-15.
@@ -1364,6 +1364,9 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   setup + one-tap Dropbox on a shared app key, and (c) a separate "stable" build on
   a *different origin*, with (e) capped keys as an option. Nothing built. Waiting on
   his answers to §5 of the plan.
+  2026-12-12: he wants others to use the app, hosting their own data or with him hosting.
+  Recommended: they host (own Dropbox); other people's requests never go into the
+  automatic pickup. Pros and cons in `docs/HOSTING-OPTIONS.md` §2.
 - 🔶 **scripts1** — `scripts/` (the Nextcloud calendar-sync script from hTA 10,
   2026-07-31) has never been committed. Checked 2026-10-31: placeholders only, no
   secrets. The repo is **public**, so committing it publishes it. Commit it, or add
@@ -1516,9 +1519,9 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel:** the one-time Dropbox sign-in on the Mac (dbx1) and his
-confirmation to create the hourly pickup task; then one end-to-end run (his first real
-request is already waiting). Also open: phone20 (G-16), cal1, cloud1.
+**Waiting on Immanuel:** host1 (where requests wait for a cloud pickup). On his go: build
+that transport, create the cloud task, run it once end to end (his first real request is
+still waiting in Dropbox and must move over). Also open: share1, phone20 (G-16), cal1.
 
 G-17 (2026-12-04, hTA 17): Requests tab — feature requests / bug reports with screenshots,
 stored as `requests.json` in the Dropbox app folder, answered in place by a scheduled
