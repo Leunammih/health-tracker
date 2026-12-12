@@ -56,7 +56,8 @@ requests.json any other way.
 
 4. Build and test. Immanuel wants finished changes live without being asked first.
    - npm ci, make the change, then npx tsc -b --noEmit && npm run build.
-   - Test it in a real browser with Playwright at 375x812 against `npm run dev`. Sample data:
+   - Test it in a real browser with Playwright at 375x812 against `npm run dev`, in both themes
+     (light = class "parchment" on <html>, dark = without it). Sample data:
      window.__ht.seed() (development only). Check the new thing works, that the tabs it
      touches still work, and that there are no console errors. Don't add Playwright to the app.
    - If you can't get it working and tested, don't push. Use status question and say plainly

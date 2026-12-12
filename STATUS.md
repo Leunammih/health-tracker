@@ -2,7 +2,7 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-12-04 (G-17 / hTA 17: Requests tab — ask Claude for changes in the app; pickup awaiting req1)_
+_Last updated: 2026-12-13 (G-18 / hTA 17: requests wait in a private GitHub repo; needs his key on the phone (reqkey1) and his yes to the cloud task (pickup1))_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
@@ -1259,30 +1259,45 @@ app starts there.
     absent from the production bundle. **Not testable here:** the real Dropbox round
     trip (needs his phone's Dropbox login) — phone checklist items 3-4.
 
+- **G-18 — Requests wait in a private GitHub repo, so the pickup can run in the cloud (2026-12-13, hTA 17)** —
+  host1 → a. Commits `cc8ce3e`, `7766cee`.
+  - **Where** — new private repo `Leunammih/health-tracker-requests` (`requests.json`,
+    `requests/<id>-<n>.jpg`), used for nothing else. `health.db`, photos and their Dropbox
+    sync are unchanged. Nothing about requests goes through Dropbox any more.
+  - **Phone** — `src/sync/github.ts` (GitHub contents API; a write carries the `sha` it read,
+    409/422 → re-read, merge, retry). One fine-grained token per device, limited to that repo,
+    in `localStorage` (`ht.requests.gh`), pasted into a "Connect this device" box on the
+    Requests tab. Until then requests stay on the device.
+  - **Move** — `moveFromDropbox()` runs once per device at the first connect: old
+    `requests.json` merged in, screenshots re-uploaded from the device or from Dropbox. The
+    Dropbox copies are left alone.
+  - **Pickup helper** — `tools/hta-requests.mjs` rewritten: works on a git clone, no key.
+    `next` gives one request (none while another run is busy; resumes a run that died after
+    3 h). `answer` refuses to close a request with an unread message or a withdrawn one.
+    Prompt and schedule: `docs/REQUESTS-PICKUP.md`. **The cloud task is not created yet.**
+  - Verified: browser at 375px against DEV `__ht.fakeGithub()` (fetch-level stand-in with
+    GitHub's real status codes): wrong, revoked and read-only keys each give a clear message;
+    move from device and from Dropbox; conflict mid-write; reply/answer race; umlauts and
+    emoji; light and dark theme; no console errors. Real API checked by hand for the 404/409/422 codes and, from
+    the browser, the refused-key path. Helper tested against a throwaway git repo incl. a
+    phone write in the middle of a push.
+    **Not testable here:** a real key on his phone, and the cloud run itself.
+
 ## Check on your phone (current)
-_Replaced each iteration — this is the list for **G-17** (Requests tab, marker phone21).
-No schema change. G-16's list is still open and kept below it (phone20)._
+_Replaced each iteration — this is the list for **G-18** (marker reqkey1). G-17's list was
+answered (phone21). G-16's is still open and kept below it (phone20)._
 
 1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
-2. **Unchanged first.** Bottom bar now has 7 buttons: Home · Log · Meals · Insights ·
-   Patterns · **Requests** · Settings — all labels readable, none cut off. Log, Insights,
-   the evening check-in and the sync badge behave as before. Failure: a label clipped,
-   or anything on Log/Insights different from yesterday.
-3. **Send a test request (new).** Tap **Requests** → "Ask Claude for a change". Type
-   *Test — please ignore* → **📎 Add screenshot** → pick any screenshot → a thumbnail with
-   × appears → **Send to Claude** → "Sent. Claude picks it up on the next check." The
-   request appears under "Your requests" as 📨 **Sent, waiting for Claude** (briefly
-   ⏳ "Uploading screenshots" first). Top right of the list: "Checked HH:MM · ↻".
-   Failure: a yellow "Dropbox isn't connected" box, or "⚠︎ …" instead of "Checked".
-4. **It reached Dropbox (new).** In the Dropbox app (or dropbox.com) → Apps → Health
-   Tracker private → there is now **requests.json** and a **requests** folder with one
-   .jpg. Failure: neither is there — tell me what the ⚠︎ line on the Requests tab says.
-5. **Leave and come back.** Switch to another app and back, reopen Requests → the test
-   request is still there with its thumbnail (tap it → your message + screenshot).
-6. **Withdraw it.** Open the request → **Withdraw** → it moves under "▸ Archived · 1".
-
-Once the pickup is switched on (req1), Claude's answer shows inside the request and the
-Requests button gets an orange number until you open it.
+2. **Connect (new, once).** Tap **Requests** → a box "Connect this device (once)" → follow its
+   4 steps (GitHub page → Only select repositories → **health-tracker-requests** → Generate
+   token → copy → paste → **Connect**). The box disappears, and the bottom of the page says
+   "Connected to your private requests folder on GitHub". Failure: a yellow message in the box
+   (it says what's wrong with the key).
+3. **Your 4 December request is still there.** It shows 📨 **Sent, waiting for Claude**, and
+   tapping it shows your text and the screenshot. Top right of the list: "Checked HH:MM · ↻".
+   Failure: "⚠︎ …" instead of "Checked".
+4. **Unchanged.** The sync badge top right, Log, Meals and Insights behave as before. Settings
+   still says **Dropbox connected**: your health data stays there.
 
 ### Still open from G-16 (phone20)
 _Kept from the previous iteration — no report yet. Schema v15: one new table, nothing
@@ -1334,13 +1349,13 @@ existing changed._
 Codes still awaiting Immanuel. Remove each as it is answered.
 - ✅ **req1** — answered 2026-12-04 via the master: **(b)**, the pickup talks to Dropbox
   directly → `tools/hta-requests.mjs` (commit `bcd1a76`), prompt adjusted (`2d022ed`).
-- ⏸ **dbx1** — parked 2026-12-12: the Mac Dropbox sign-in isn't needed if host1 → a. He
-  wants the pickup to run without Claude Code open on the Mac, which a Mac task can't do.
-- 🔶 **host1** (replaces cloud1) — where requests wait for a cloud pickup: (a) private GitHub
-  repo only for requests, as the Day Planner does, no secret in the cloud, needs one
-  repo-limited GitHub token on the phone — recommended; (b) stay on Dropbox, whose sign-in
-  in the cloud also opens `health.db`; (c) Mac sign-in after all. Comparison, incl. Google
-  Drive and hosting other people's data: `docs/HOSTING-OPTIONS.md` (local, not committed).
+- ✅ **host1** — answered 2026-12-13: **(a)** private GitHub repo → built as G-18. This also
+  closes dbx1 (the Mac Dropbox sign-in isn't needed). Comparison: `docs/HOSTING-OPTIONS.md` (local).
+- 🟦 **reqkey1** — create the GitHub key and paste it on the Requests tab (phone checklist 1-3).
+  Link: https://github.com/settings/personal-access-tokens/new?name=Health+Tracker+requests&description=Requests+tab+in+the+Health+Tracker+app&target_name=Leunammih&expires_in=none&contents=write
+- 🔶 **pickup1** — create the hourly cloud task with the prompt in `docs/REQUESTS-PICKUP.md`:
+  07:07-22:07 Johannesburg time, Sonnet, only the two repos, no connectors, puts tested
+  changes live without asking. (a) as written — recommended; (b) asks before going live.
 - ✅ **phone21** (G-17) — answered 2026-12-04 via the master: request + screenshot reached
   Dropbox ("I see it", "Seems to work"). His first real request is waiting there.
 - ✅ **dedicated1** — answered 2026-10-30: **(a)**, behaviour travels with the item → built as G-15.
@@ -1519,13 +1534,17 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel:** host1 (where requests wait for a cloud pickup). On his go: build
-that transport, create the cloud task, run it once end to end (his first real request is
-still waiting in Dropbox and must move over). Also open: share1, phone20 (G-16), cal1.
+**Waiting on Immanuel:** reqkey1 (key on the phone) and pickup1 (yes to the cloud task). On his
+go: create the task (environment "Default", `clear_mcp_connections: true`, sources = both
+repos), run it once and read its log: it must be able to clone `health-tracker-requests` (if
+not, he adds that repo for Claude at https://github.com/settings/installations) and push to
+`main`. Its first real job is his request from 4 December. Also open: share1, phone20, cal1.
+
+Once the task runs, it pushes to `main` by itself: start every local session with
+`git pull --ff-only`.
 
 G-17 (2026-12-04, hTA 17): Requests tab — feature requests / bug reports with screenshots,
-stored as `requests.json` in the Dropbox app folder, answered in place by a scheduled
-Claude pickup (not yet created). Details under Done → G-17.
+answered in place by a scheduled Claude pickup (not yet created). Details under Done → G-17.
 
 Earlier: waiting on his phone report for G-16 (phone20) and the 21:00 reminder (cal1). G-15 (phone19) and G-10 (phone13) still
 have no direct report.
