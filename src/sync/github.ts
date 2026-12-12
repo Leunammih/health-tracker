@@ -48,7 +48,7 @@ async function call(url: string, init: RequestInit = {}, tok = token()): Promise
     cache: 'no-store', // GitHub allows 60s of browser caching, which would hide a fresh answer
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${tok}`, ...init.headers },
   })
-  if (res.status === 401) throw new RequestsAuthError('GitHub no longer accepts this key. Please paste a new one.')
+  if (res.status === 401) throw new RequestsAuthError("GitHub doesn't accept this key. Copy it again, or make a new one with the link.")
   if (res.status === 403 || res.status === 429) {
     if (res.status === 429 || res.headers.get('x-ratelimit-remaining') === '0' || res.headers.get('retry-after'))
       throw new Error('GitHub is busy, will retry')
