@@ -2,7 +2,7 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-12-13 (G-18 / hTA 17: requests wait in a private GitHub repo; needs his key on the phone (reqkey1) and his yes to the cloud task (pickup1))_
+_Last updated: 2026-12-13 (G-18 / hTA 17: requests wait in a private GitHub repo; cloud task created, 13:00 + 19:00; needs his key on the phone (reqkey1) and a first test run (pickrun1))_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
@@ -1238,7 +1238,7 @@ app starts there.
     on the tab, and after each action. Code: `src/lib/requests.ts`, `src/tabs/RequestsTab.tsx`,
     `getFile`/`putFileIfUnchanged`/`putFile` in `src/sync/dropbox.ts`, `idbPut/Get/Del`
     in `src/lib/storage.ts`.
-  - **Pickup** — procedure + safeguards in `docs/REQUESTS-PICKUP.md` (hourly 7–22, one
+  - **Pickup** — procedure + safeguards in `docs/REQUESTS-PICKUP.md` (now 13:00 + 19:00, see pickup1; one
     request per run, asks on anything touching his data/sync/keys, never commits request
     text — the repo is public). **Not created yet: needs his `req1`.** The Day Planner's
     pickup is a *cloud routine* ("Planner change requests check", `7 7-22` Johannesburg)
@@ -1353,9 +1353,14 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   closes dbx1 (the Mac Dropbox sign-in isn't needed). Comparison: `docs/HOSTING-OPTIONS.md` (local).
 - 🟦 **reqkey1** — create the GitHub key and paste it on the Requests tab (phone checklist 1-3).
   Link: https://github.com/settings/personal-access-tokens/new?name=Health+Tracker+requests&description=Requests+tab+in+the+Health+Tracker+app&target_name=Leunammih&expires_in=none&contents=write
-- 🔶 **pickup1** — create the hourly cloud task with the prompt in `docs/REQUESTS-PICKUP.md`:
-  07:07-22:07 Johannesburg time, Sonnet, only the two repos, no connectors, puts tested
-  changes live without asking. (a) as written — recommended; (b) asks before going live.
+- ✅ **pickup1** — answered 2026-12-13: yes, but **twice a day, 13:00 and 19:00** Johannesburg
+  time (he triggers extra checks by hand). Created as cloud task "Health Tracker requests
+  check" `trig_01HapqrcRAiQ79YQrqn1iufe` (Sonnet, both repos, no connectors, puts tested
+  changes live without asking): https://claude.ai/code/routines/trig_01HapqrcRAiQ79YQrqn1iufe
+- 🟦 **pickrun1** — the first test run hasn't happened (my "Run now" from Code was blocked by a
+  permission check). After reqkey1, he presses **Run now** on the task page above; then read
+  its log: can it clone `health-tracker-requests` (if not: add the repo for Claude at
+  https://github.com/settings/installations) and push to `main`?
 - ✅ **phone21** (G-17) — answered 2026-12-04 via the master: request + screenshot reached
   Dropbox ("I see it", "Seems to work"). His first real request is waiting there.
 - ✅ **dedicated1** — answered 2026-10-30: **(a)**, behaviour travels with the item → built as G-15.
@@ -1534,11 +1539,11 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel:** reqkey1 (key on the phone) and pickup1 (yes to the cloud task). On his
-go: create the task (environment "Default", `clear_mcp_connections: true`, sources = both
-repos), run it once and read its log: it must be able to clone `health-tracker-requests` (if
-not, he adds that repo for Claude at https://github.com/settings/installations) and push to
-`main`. Its first real job is his request from 4 December. Also open: share1, phone20, cal1.
+**Waiting on Immanuel:** reqkey1 (key on the phone), then pickrun1 (Run now on
+https://claude.ai/code/routines/trig_01HapqrcRAiQ79YQrqn1iufe). Then check that run's log
+(`RemoteTrigger list_runs` / `get_run_log`): clone of both repos, helper, push to `main`. Its
+first real job is his request from 4 December. Otherwise the task runs at 13:00 and 19:00.
+Also open: share1, phone20, cal1.
 
 Once the task runs, it pushes to `main` by itself: start every local session with
 `git pull --ff-only`.

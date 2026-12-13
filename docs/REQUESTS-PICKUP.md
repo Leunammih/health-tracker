@@ -2,7 +2,7 @@
 
 The app's **Requests** tab (`src/tabs/RequestsTab.tsx`, `src/lib/requests.ts`) writes feature
 requests and bug reports to a **private GitHub repo used for nothing else**,
-`Leunammih/health-tracker-requests`. An hourly cloud task picks them up, builds the change,
+`Leunammih/health-tracker-requests`. A cloud task (13:00 and 19:00, or run by hand) picks them up, builds the change,
 puts it live and answers in the same request. The Mac can be off.
 
 - **Why a repo of its own (host1 → a, 2026-12-13):** the cloud run needs no stored password
@@ -19,7 +19,7 @@ puts it live and answers in the same request. The Mac can be off.
 - **Merge rule:** items merge by `id`; status, `seen` and `prevStatus` come from the newer
   `upd`, and **messages are combined**, so a reply and an answer written at the same time both
   survive. Both sides refuse to overwrite a version they haven't read.
-- **Schedule:** hourly 07:07 to 22:07 (`CRON_TZ=Africa/Johannesburg 7 7-22 * * *`), repos
+- **Schedule:** 13:00 and 19:00 Johannesburg time (`CRON_TZ=Africa/Johannesburg 0 13,19 * * *`), plus Run now by hand (pickup1, 2026-12-13), repos
   `health-tracker` + `health-tracker-requests`, **no connectors** (no mail, Dropbox, Drive…).
 
 The prompt below is what the task stores. This copy is for review: changing it here changes
@@ -28,7 +28,7 @@ nothing, so a request that edits this repo can't rewrite the pickup's own rules.
 ---
 
 ```text
-Hourly check of the Requests tab in Immanuel's Health Tracker app.
+Check of the Requests tab in Immanuel's Health Tracker app.
 
 Two repos are cloned for you: health-tracker (the app, PUBLIC) and health-tracker-requests
 (his requests, private). Read and answer requests only with the helper in the app repo:
