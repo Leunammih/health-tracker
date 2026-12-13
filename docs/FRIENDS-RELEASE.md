@@ -49,7 +49,8 @@ What differs in the friends' build (`VITE_EDITION=friends`):
    - Redirect URIs → add `https://hta-friends.github.io/` (exactly, with the final `/`).
    - Development users → **Enable additional users** (otherwise only you can connect).
    - Copy the **App key**.
-4. Back in the repo's Actions **Variables**: `FRIENDS_DROPBOX_APP_KEY` = that App key. It is public
+4. The workflow has the friends' App key (`go03tuyfc9fkv4i`, app created 2026-12-13) built in as its
+   default. To use another app, set the Actions variable `FRIENDS_DROPBOX_APP_KEY`. The key is public
    by design (PKCE); do **not** put the App *secret* anywhere.
 
 ### 4. First release, then switch Pages on

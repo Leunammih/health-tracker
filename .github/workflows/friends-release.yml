@@ -40,7 +40,7 @@ jobs:
       - name: Check the one-time setup is done
         env:
           PAGES_REPO: ${{ vars.FRIENDS_PAGES_REPO || 'hta-friends/hta-friends.github.io' }}
-          DROPBOX_KEY: ${{ vars.FRIENDS_DROPBOX_APP_KEY }}
+          DROPBOX_KEY: ${{ vars.FRIENDS_DROPBOX_APP_KEY || 'go03tuyfc9fkv4i' }}
           HAS_TOKEN: ${{ secrets.FRIENDS_DEPLOY_TOKEN != '' }}
         run: |
           missing=""
@@ -68,7 +68,7 @@ jobs:
         run: npm run build
         env:
           VITE_EDITION: friends
-          VITE_DROPBOX_APP_KEY: ${{ vars.FRIENDS_DROPBOX_APP_KEY }}
+          VITE_DROPBOX_APP_KEY: ${{ vars.FRIENDS_DROPBOX_APP_KEY || 'go03tuyfc9fkv4i' }}
           # '/' for an <account>.github.io repo; '/<repo>/' for any other repo name.
           VITE_BASE: ${{ vars.FRIENDS_BASE || '/' }}
 
