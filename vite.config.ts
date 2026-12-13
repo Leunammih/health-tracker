@@ -29,6 +29,12 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // iOS names a Home Screen icon from this meta tag, not from the manifest.
+    {
+      name: 'edition-home-screen-title',
+      transformIndexHtml: (html: string) =>
+        friends ? html.replace('name="apple-mobile-web-app-title" content="Health"', 'name="apple-mobile-web-app-title" content="hTA"') : html,
+    },
     VitePWA({
       // 'prompt', not 'autoUpdate': a health log holds unsaved slider positions and
       // a half-written dictation, and a worker that reloads the page the moment a
