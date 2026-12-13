@@ -8,6 +8,7 @@ import { dbSizeBytes } from '../db/sqlite'
 import { downloadDbFile, downloadJson, downloadCsvBundle, copyAllJson, importDbFile } from '../lib/export'
 import { loadGoals, saveGoals, type Goals } from '../lib/goals'
 import GrowthSettings from '../components/GrowthSettings'
+import { CHECKIN_ENABLED } from '../lib/features'
 import { buildId, checkForUpdate, hasServiceWorker, applyUpdate, type CheckResult } from '../lib/appUpdate'
 
 function fmtBytes(n: number): string {
@@ -265,7 +266,7 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
         </p>
       </section>
 
-      <GrowthSettings />
+      {CHECKIN_ENABLED && <GrowthSettings />}
 
       <section className="card space-y-2">
         <div className="label">Where your data lives</div>

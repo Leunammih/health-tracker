@@ -20,7 +20,8 @@ Every tracking field has to serve one of these (project rule, `CLAUDE.md`).
   practices (facilitation skills, reflection, breath, meditation, physical health)
   buffer that? Fed by the evening check-in (`growth_checkins`): hours worked +
   practices done per day, read against Energy & mood, Stress load and the symptom
-  charts in Insights.
+  charts in Insights. **Parked 2026-12-13:** he tracks this in his Daily tracker for
+  now; the in-app check-in is hidden (G-16b) and will come back in a different form.
 
 ## Master session
 Since 2026-10-31 the project has one long-lived hub: **📱👑 hTA MASTER — Health Tracker**
@@ -1163,6 +1164,13 @@ app starts there.
     gut; all moved back → `chart_assignments` empty, layout back to default. G-10.1,
     G-11, G-13, G-14 regression scripts all pass. No console errors.
 
+- **G-16b — check-in hidden, reminder removed (2026-12-13)** — his answer to phone20/cal1:
+  `src/lib/features.ts` → `CHECKIN_ENABLED = false` hides the Log card and 🌙 banner
+  (`promptState` returns none), Settings → Growth practices, and Insights → Work & growth
+  (series empty, section and move-sheet destination gone). Kept: `growth_checkins` (schema
+  v15), its rows, `lib/growth.ts`, the card and settings components, day-move handling.
+  Deleted: `public/evening-checkin.ics`, the Settings reminder section, the `.ics`
+  `navigateFallbackDenylist` and the `#log` deep link. To bring it back: flip the flag.
 - **G-16 — evening check-in: work & growth, 21:00 reminder (2026-12-04, hTA 16)** —
   schema v15 (one new table, nothing existing altered). His ask: *"a prompt and
   reminder at 21:00 each day to track and report how long I have worked, build my
@@ -1285,7 +1293,7 @@ app starts there.
 
 ## Check on your phone (current)
 _Replaced each iteration — this is the list for **G-18** (marker reqkey1). G-17's list was
-answered (phone21). G-16's is still open and kept below it (phone20)._
+answered (phone21). G-16's was closed 2026-12-13 (check-in hidden, see G-16b below)._
 
 1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
 2. **Connect (new, once).** Tap **Requests** → a box "Connect this device (once)" → follow its
@@ -1299,51 +1307,14 @@ answered (phone21). G-16's is still open and kept below it (phone20)._
 4. **Unchanged.** The sync badge top right, Log, Meals and Insights behave as before. Settings
    still says **Dropbox connected**: your health data stays there.
 
-### Still open from G-16 (phone20)
-_Kept from the previous iteration — no report yet. Schema v15: one new table, nothing
-existing changed._
-
-1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
-2. **Unchanged first.** Log: dictation box, Sleep, sliders, Supplements, Events as
-   before. Insights: every existing chart where it was. Failure: anything missing or
-   a slider showing a different value than yesterday.
-3. **The card (new).** Log → scroll down past the dictation box → **"Evening
-   check-in · work & growth"** sits directly **above Sleep**. Before 21:00 the top
-   right says "from 21:00". If you logged Meditation or Breath work today on their
-   sliders, those two are already ticked with your minutes.
-4. **Fill it in.** Tap **6h** → reads "6 h"; tap **+** → "6,5 h" (6.5 on an
-   English-language phone); or type **7,5** in the box. Tap **Facilitation skills** → turns orange with a "min" box (type 60, or
-   leave it empty). Type a line under "What grew today?". **Save check-in** →
-   "✓ Saved", top right "✓ checked in". Leave Log and come back → all still there.
-5. **Same minutes, two places (new).** If **Meditation** isn't ticked yet, tick it;
-   put **20** in its min box (replacing what's there), Save → scroll to your Breath
-   & Awareness sliders → Meditation shows **20 min**. Move that slider to 25 and
-   Save → the check-in card above now shows **25**. Failure: the two disagree.
-   Note: un-ticking Breath or Meditation on the card also clears that day's slider
-   value — they are one number.
-6. **21:00 prompt (new).** After 21:00, with today's check-in still empty: top of
-   Log shows **🌙 Evening check-in**; tap it → page scrolls to the card, outlined,
-   "🌙 time to check in". Save → banner gone. (Between midnight and 04:00 with
-   yesterday empty, it says "Last night's check-in is still open" and tapping it
-   switches the day to yesterday.)
-7. **The 21:00 alarm (new, one-time setup).** Settings → scroll past **Save goals**
-   → **Evening reminder · 21:00** → **Add 21:00 reminder to my calendar** → Safari
-   shows the event → **Add All**, picking your Nextcloud calendar. Calendar now has
-   "🌙 Evening check-in" every day at 21:00 with an alert. Failure: Safari shows the
-   app instead of an event, or nothing happens (then open
-   https://leunammih.github.io/health-tracker/evening-checkin.ics in Safari).
-8. **Your list (new).** Settings → **Growth practices**: 5 items, Breath and
-   Meditation marked "logs to …". Add one (e.g. *Voice training*) → it appears at
-   the bottom with no "logs to" tag; tap a name to rename it. Back on Log the card
-   lists it.
-9. **Insights (new).** New section **Work & growth** — probably at the very bottom,
-   because your section order is saved; ▲ moves it up. Grey bars = hours worked,
-   green line = practices per day; under it "Worked N days, X h on average ·
-   Practice days: …". Tap a day → jumps to that day's check-in on Log. ⇄ moves
-   either line onto another chart, like the others.
-10. **Sync (new table).** After saving a check-in, the badge top right shows a
-    fresh sync; on your other device (laptop) the same check-in appears after it
-    pulls. Failure: the other device shows an empty card for that day.
+### G-16b — check-in hidden, reminder removed (2026-12-13)
+1. **Gone (new).** After **Check for updates → Update**: Log has **no** "Evening check-in"
+   card above Sleep and no 🌙 banner; Settings has no **Growth practices** and no
+   **Evening reminder**; Insights has no **Work & growth** section.
+2. **Unchanged.** Sleep, sliders (Meditation and Breath minutes still there), Supplements,
+   Events and every other Insights chart as before.
+3. If you already added the 21:00 event to a calendar, delete it there — the
+   `evening-checkin.ics` link no longer exists.
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
@@ -1370,12 +1341,8 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   charts" half of this is now moot on its own — G-9 restricted every event/
   supplement marker to the Illness & gut chart only, so it structurally can't
   appear elsewhere anymore. The underlying duplicate rows are still there.
-- 🟦 **phone20** — phone report on **G-16** (evening check-in, list under "Still open from G-16").
-  Schema v15 (new `growth_checkins` table).
-- 🟦 **cal1** — add the 21:00 reminder to his calendar once: Settings → Evening
-  reminder → button → Add All → Nextcloud calendar (checklist item 7). Or he says
-  `go cal1 nc` and a session creates the recurring event in his Nextcloud calendar
-  via the nextcloud MCP (writes to his account, so only on his word).
+- ✅ **phone20 / cal1 / review16** — answered 2026-12-13: check-in **hidden** (he tracks it
+  in his Daily tracker for now), 21:00 reminder **removed**, no code review. See G-16b.
 - 🟦 **phone19** — phone report on **G-15**. Not answered before G-16 shipped; its
   item 7 ("unchanged") is covered by G-16's item 2.
 - 🔶 **share1** — how to let other people use the app. Plan written 2026-12-03 by
@@ -1543,7 +1510,7 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 https://claude.ai/code/routines/trig_01HapqrcRAiQ79YQrqn1iufe). Then check that run's log
 (`RemoteTrigger list_runs` / `get_run_log`): clone of both repos, helper, push to `main`. Its
 first real job is his request from 4 December. Otherwise the task runs at 13:00 and 19:00.
-Also open: share1, phone20, cal1.
+Also open: share1.
 
 Once the task runs, it pushes to `main` by itself: start every local session with
 `git pull --ff-only`.
@@ -1551,8 +1518,9 @@ Once the task runs, it pushes to `main` by itself: start every local session wit
 G-17 (2026-12-04, hTA 17): Requests tab — feature requests / bug reports with screenshots,
 answered in place by a scheduled Claude pickup (not yet created). Details under Done → G-17.
 
-Earlier: waiting on his phone report for G-16 (phone20) and the 21:00 reminder (cal1). G-15 (phone19) and G-10 (phone13) still
-have no direct report.
+G-16b (2026-12-13): evening check-in hidden behind `CHECKIN_ENABLED = false`
+(`src/lib/features.ts`) — table, data and code kept; the 21:00 calendar reminder was
+deleted outright. G-15 (phone19) and G-10 (phone13) still have no direct report.
 
 G-16 (2026-12-04, hTA 16): evening check-in for hours worked + growth practices,
 above Sleep on Log; 21:00 banner + calendar-alarm reminder; Work & growth in

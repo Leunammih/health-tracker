@@ -16,6 +16,7 @@ import QuickEntryPanel from '../components/QuickEntryPanel'
 import SleepCard from '../components/SleepCard'
 import GrowthCheckinCard from '../components/GrowthCheckinCard'
 import { promptState, takeCheckinFocus } from '../lib/growth'
+import { CHECKIN_ENABLED } from '../lib/features'
 import EventsCard from '../components/EventsCard'
 import SupplementsCard from '../components/SupplementsCard'
 import { colorForTrack } from '../lib/metrics'
@@ -444,7 +445,7 @@ export default function LogTab() {
       )}
 
       {/* Directly above Sleep, as he asked. */}
-      {phase === 'input' && !editingId && (
+      {CHECKIN_ENABLED && phase === 'input' && !editingId && (
         <GrowthCheckinCard
           key={`growth:${entryDate}:${dataVersion}`}
           date={entryDate}

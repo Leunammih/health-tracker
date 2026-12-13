@@ -32,11 +32,9 @@ const TABS: { id: Tab; label: string; Icon: typeof IconLog }[] = [
 
 export default function App() {
   const [ready, setReady] = useState(false)
-  // `#log` opens straight on the Log page — the link in the 21:00 check-in reminder
-  // (public/evening-checkin.ics) points there.
   // `#requests` opens the Requests tab (handy as a bookmark for sending a change request).
   const [tab, setTab] = useState<Tab>(() =>
-    typeof location === 'undefined' ? 'home' : location.hash === '#log' ? 'log' : location.hash === '#requests' ? 'requests' : 'home',
+    typeof location === 'undefined' ? 'home' : location.hash === '#requests' ? 'requests' : 'home',
   )
   // Badge on the Requests tab: Claude asked something, or answered and it's unread.
   const rqAttention = useSyncExternalStore(subscribeRequests, () => attentionCount(getRequests()))

@@ -19,6 +19,7 @@ import {
   FIXED_DEFAULTS, FIXED_HOSTS, FX_GROWTH, FX_ILLNESS, FX_WELLBEING, GUT_PAIN_MIRROR, isFixedHost, isFixedItem, isGrowthItem,
   placementFor, PRACTICES_ITEM, RATING_CHART, WORK_ITEM,
 } from '../lib/chartLayout'
+import { CHECKIN_ENABLED } from '../lib/features'
 import { growthByDate, loadPractices, labelFor, requestCheckinFocus } from '../lib/growth'
 import { setWorkingDay } from '../lib/workingDay'
 import type { ChartOption } from '../components/MoveMetricSheet'
@@ -131,7 +132,8 @@ export default function InsightsTab({ onOpenLog }: { onOpenLog?: () => void } = 
 
   // The evening check-in (hTA 16): hours worked and growth practices per day.
   const practiceList = useMemo(() => loadPractices(), [refresh])
-  const growth = useMemo(() => growthByDate(since, tracks, practiceList), [since, tracks, practiceList])
+  // Empty while the check-in is switched off (lib/features.ts): no series, no section.
+  const growth = useMemo(() => (CHECKIN_ENABLED ? growthByDate(since, tracks, practiceList) : new Map<string, never>()), [since, tracks, practiceList])
 
   // Tapping a day on a check-in series opens that day's check-in on the Log page —
   // these aren't tracks, so the slider sheet has nothing to write them to.
@@ -888,7 +890,7 @@ export default function InsightsTab({ onOpenLog }: { onOpenLog?: () => void } = 
     })
   }
 
-  if (fxGrowth.length) {
+  if (CHECKIN_ENABLED && fxGrowth.length) {
     sectionList.push({
       id: 'section-work-growth',
       title: 'Work & growth',
