@@ -37,7 +37,8 @@ What differs in the friends' build (`VITE_EDITION=friends`):
 3. If the org asks an admin to approve the token, approve it (you are the admin).
 4. In **Leunammih/health-tracker** → Settings → Secrets and variables → Actions:
    - **Secrets** → New repository secret `FRIENDS_DEPLOY_TOKEN` = the token.
-   - **Variables** → New repository variable `FRIENDS_PAGES_REPO` = `hta-friends/hta-friends.github.io`.
+   - The workflow already defaults to `hta-friends/hta-friends.github.io`. Only if you used another org
+     or repo name: **Variables** → New repository variable `FRIENDS_PAGES_REPO` = `<org>/<repo>`.
 
 ### 3. The friends' Dropbox app (a new one — not your own)
 
