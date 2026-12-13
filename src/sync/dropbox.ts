@@ -203,6 +203,22 @@ export async function pushPhoto(bytes: Uint8Array, filename: string): Promise<st
   return path
 }
 
+// Download any file in the app folder; null if it doesn't exist. (The Requests tab
+// uses it once per device, to move requests that were still waiting in Dropbox.)
+export async function getFile(path: string): Promise<{ bytes: Uint8Array; rev: string | null } | null> {
+  const token = await getAccessToken()
+  const res = await fetch('https://content.dropboxapi.com/2/files/download', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Dropbox-API-Arg': JSON.stringify({ path }) },
+  })
+  if (res.status === 409) return null
+  if (!res.ok) throw new Error(`Dropbox download failed: ${res.status}`)
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  const meta = res.headers.get('dropbox-api-result')
+  const rev = meta ? (JSON.parse(meta) as { rev?: string }).rev ?? null : null
+  return { bytes, rev }
+}
+
 // Lightweight check for the Settings screen.
 export async function testConnection(): Promise<{ ok: boolean; message: string }> {
   const s = loadSettings()

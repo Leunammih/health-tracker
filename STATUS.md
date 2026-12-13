@@ -2,7 +2,7 @@
 
 Quick-start context for a fresh session. Full roadmap: `docs/PLAN.md`. Change log: `docs/DEVLOG.md`.
 
-_Last updated: 2026-12-04 (G-16 / hTA 16: evening check-in for work & growth, 21:00 calendar reminder)_
+_Last updated: 2026-12-13 (G-18 / hTA 17: requests wait in a private GitHub repo; cloud task created, 13:00 + 19:00; needs his key on the phone (reqkey1) and a first test run (pickrun1))_
 
 ## What this is
 Private iPhone-first PWA (Vite + React + TS + Tailwind), no backend. Local SQLite (sql.js)
@@ -20,7 +20,8 @@ Every tracking field has to serve one of these (project rule, `CLAUDE.md`).
   practices (facilitation skills, reflection, breath, meditation, physical health)
   buffer that? Fed by the evening check-in (`growth_checkins`): hours worked +
   practices done per day, read against Energy & mood, Stress load and the symptom
-  charts in Insights.
+  charts in Insights. **Parked 2026-12-13:** he tracks this in his Daily tracker for
+  now; the in-app check-in is hidden (G-16b) and will come back in a different form.
 
 ## Master session
 Since 2026-10-31 the project has one long-lived hub: **📱👑 hTA MASTER — Health Tracker**
@@ -34,7 +35,7 @@ app starts there.
   under "How these sessions run" (build → verify → push → phone checklist → wait).
 - **Big, separable pieces** (a new phase, a research spike, a data-cleanup job) get their
   own side session started *from* the master (`start_session`), titled
-  `📱 hTA <n> <topic>` (next free number: **17**). Only sessions started this way nest
+  `📱 hTA <n> <topic>` (next free number: **18**). Only sessions started this way nest
   under the master in the sidebar; the app can't re-parent an existing session. When
   it reports back, the master checks the diff and the deploy, then updates this file
   and the open markers.
@@ -1163,6 +1164,13 @@ app starts there.
     gut; all moved back → `chart_assignments` empty, layout back to default. G-10.1,
     G-11, G-13, G-14 regression scripts all pass. No console errors.
 
+- **G-16b — check-in hidden, reminder removed (2026-12-13)** — his answer to phone20/cal1:
+  `src/lib/features.ts` → `CHECKIN_ENABLED = false` hides the Log card and 🌙 banner
+  (`promptState` returns none), Settings → Growth practices, and Insights → Work & growth
+  (series empty, section and move-sheet destination gone). Kept: `growth_checkins` (schema
+  v15), its rows, `lib/growth.ts`, the card and settings components, day-move handling.
+  Deleted: `public/evening-checkin.ics`, the Settings reminder section, the `.ics`
+  `navigateFallbackDenylist` and the `#log` deep link. To bring it back: flip the flag.
 - **G-16 — evening check-in: work & growth, 21:00 reminder (2026-12-04, hTA 16)** —
   schema v15 (one new table, nothing existing altered). His ask: *"a prompt and
   reminder at 21:00 each day to track and report how long I have worked, build my
@@ -1218,54 +1226,114 @@ app starts there.
     growth chart, tap-a-day, ⇄ to Stress load and back → `chart_assignments`
     empty). `tsc` + build clean, no console errors.
 
+- **G-17 — Requests tab: ask Claude for changes, answered in the app (2026-12-04, hTA 17)** —
+  his ask: "the same 'feature request' tab … as the day planner app has". Commit `5cad0be`.
+  - **Tab** — 7th in the bottom bar (labels shrunk to 10.5px; fits at 375px), also
+    `#requests`. Composer (text, 📎 Add screenshot, paste), status chips, Claude's answers
+    under each request, reply box (answering a `question` sets it back to `new`),
+    Withdraw/Archive → "Archived", Reopen. Badge on the tab = questions + unopened
+    answers. Copied from the Day Planner (`src/planner.html`, v31) incl. its data shape.
+  - **Transport** — Dropbox app folder, **not** `health.db` (that file syncs whole,
+    newest wins, so a write from the Mac would be lost or would clobber the phone):
+    `/requests.json` + `/requests/<id>-<n>.jpg` = `~/Dropbox/Apps/Health Tracker private/`
+    on the Mac. Writes: read → merge by id → upload in Dropbox `update` mode at the rev
+    read; 409 → re-read, merge, retry. Same request edited on both sides: status/`seen`
+    from the newer `upd`, **messages combined** (keyed `from`+`at`), so his reply and
+    Claude's answer written at the same moment both survive; comparison ignores key order
+    (no endless re-uploads when the Mac writes keys differently). Screenshots: JPEG ≤1600px
+    on the device, held in IndexedDB (`ht-store`, keys `rq:<id>`) until uploaded,
+    downloaded on demand. Syncs on app start, return to the app, tab open, every minute
+    on the tab, and after each action. Code: `src/lib/requests.ts`, `src/tabs/RequestsTab.tsx`,
+    `getFile`/`putFileIfUnchanged`/`putFile` in `src/sync/dropbox.ts`, `idbPut/Get/Del`
+    in `src/lib/storage.ts`.
+  - **Pickup** — procedure + safeguards in `docs/REQUESTS-PICKUP.md` (now 13:00 + 19:00, see pickup1; one
+    request per run, asks on anything touching his data/sync/keys, never commits request
+    text — the repo is public). **Not created yet: needs his `req1`.** The Day Planner's
+    pickup is a *cloud routine* ("Planner change requests check", `7 7-22` Johannesburg)
+    working off a private GitHub data repo; hTA has none, so its pickup is a *local*
+    scheduled task that reads the Dropbox folder on the Mac.
+  - **Found:** the **Dropbox desktop app on the Mac has been quit since 2026-11-04**
+    (`~/.dropbox/QuitReports`, no `Dropbox` process). That is why `~/Dropbox/…/health.db`
+    is stuck at 2026-11-03 — it says nothing about phone sync. The pickup needs it running.
+  - Verified in-browser against DEV `__ht.fakeDropbox({conflictOnce:true})` (in-memory
+    Dropbox with real rev checks): send with a pasted screenshot → image uploaded, status
+    `sending`→`new`; a write from "the Mac" injected between read and write → 409 → re-read
+    → both items kept; Mac answers `question` → badge 2, chip, Claude bubble; reply →
+    `new`; opening a `done` answer → `seen`, badge clears; Withdraw → Archived → Reopen.
+    Same-request race both ways (stale phone reply vs. Claude's "working"; stale Mac
+    "done" vs. his reply) → all four messages kept on both sides, 0 extra uploads after.
+    Both themes, 375px. Found + fixed: text typed while a screenshot was still shrinking
+    could be overwritten (now functional state updates). `tsc` + build clean, `__ht`
+    absent from the production bundle. **Not testable here:** the real Dropbox round
+    trip (needs his phone's Dropbox login) — phone checklist items 3-4.
+
+- **G-18 — Requests wait in a private GitHub repo, so the pickup can run in the cloud (2026-12-13, hTA 17)** —
+  host1 → a. Commits `cc8ce3e`, `7766cee`.
+  - **Where** — new private repo `Leunammih/health-tracker-requests` (`requests.json`,
+    `requests/<id>-<n>.jpg`), used for nothing else. `health.db`, photos and their Dropbox
+    sync are unchanged. Nothing about requests goes through Dropbox any more.
+  - **Phone** — `src/sync/github.ts` (GitHub contents API; a write carries the `sha` it read,
+    409/422 → re-read, merge, retry). One fine-grained token per device, limited to that repo,
+    in `localStorage` (`ht.requests.gh`), pasted into a "Connect this device" box on the
+    Requests tab. Until then requests stay on the device.
+  - **Move** — `moveFromDropbox()` runs once per device at the first connect: old
+    `requests.json` merged in, screenshots re-uploaded from the device or from Dropbox. The
+    Dropbox copies are left alone.
+  - **Pickup helper** — `tools/hta-requests.mjs` rewritten: works on a git clone, no key.
+    `next` gives one request (none while another run is busy; resumes a run that died after
+    3 h). `answer` refuses to close a request with an unread message or a withdrawn one.
+    Prompt and schedule: `docs/REQUESTS-PICKUP.md`. **The cloud task is not created yet.**
+  - Verified: browser at 375px against DEV `__ht.fakeGithub()` (fetch-level stand-in with
+    GitHub's real status codes): wrong, revoked and read-only keys each give a clear message;
+    move from device and from Dropbox; conflict mid-write; reply/answer race; umlauts and
+    emoji; light and dark theme; no console errors. Real API checked by hand for the 404/409/422 codes and, from
+    the browser, the refused-key path. Helper tested against a throwaway git repo incl. a
+    phone write in the middle of a push.
+    **Not testable here:** a real key on his phone, and the cloud run itself.
+
 ## Check on your phone (current)
-_Replaced each iteration — this is the list for **G-16** (evening check-in). Schema v15:
-one new table, nothing existing changed._
+_Replaced each iteration — this is the list for **G-18** (marker reqkey1). G-17's list was
+answered (phone21). G-16's was closed 2026-12-13 (check-in hidden, see G-16b below)._
 
 1. **Get the build.** Settings → App version → **Check for updates** → **Update**.
-2. **Unchanged first.** Log: dictation box, Sleep, sliders, Supplements, Events as
-   before. Insights: every existing chart where it was. Failure: anything missing or
-   a slider showing a different value than yesterday.
-3. **The card (new).** Log → scroll down past the dictation box → **"Evening
-   check-in · work & growth"** sits directly **above Sleep**. Before 21:00 the top
-   right says "from 21:00". If you logged Meditation or Breath work today on their
-   sliders, those two are already ticked with your minutes.
-4. **Fill it in.** Tap **6h** → reads "6 h"; tap **+** → "6,5 h" (6.5 on an
-   English-language phone); or type **7,5** in the box. Tap **Facilitation skills** → turns orange with a "min" box (type 60, or
-   leave it empty). Type a line under "What grew today?". **Save check-in** →
-   "✓ Saved", top right "✓ checked in". Leave Log and come back → all still there.
-5. **Same minutes, two places (new).** If **Meditation** isn't ticked yet, tick it;
-   put **20** in its min box (replacing what's there), Save → scroll to your Breath
-   & Awareness sliders → Meditation shows **20 min**. Move that slider to 25 and
-   Save → the check-in card above now shows **25**. Failure: the two disagree.
-   Note: un-ticking Breath or Meditation on the card also clears that day's slider
-   value — they are one number.
-6. **21:00 prompt (new).** After 21:00, with today's check-in still empty: top of
-   Log shows **🌙 Evening check-in**; tap it → page scrolls to the card, outlined,
-   "🌙 time to check in". Save → banner gone. (Between midnight and 04:00 with
-   yesterday empty, it says "Last night's check-in is still open" and tapping it
-   switches the day to yesterday.)
-7. **The 21:00 alarm (new, one-time setup).** Settings → scroll past **Save goals**
-   → **Evening reminder · 21:00** → **Add 21:00 reminder to my calendar** → Safari
-   shows the event → **Add All**, picking your Nextcloud calendar. Calendar now has
-   "🌙 Evening check-in" every day at 21:00 with an alert. Failure: Safari shows the
-   app instead of an event, or nothing happens (then open
-   https://leunammih.github.io/health-tracker/evening-checkin.ics in Safari).
-8. **Your list (new).** Settings → **Growth practices**: 5 items, Breath and
-   Meditation marked "logs to …". Add one (e.g. *Voice training*) → it appears at
-   the bottom with no "logs to" tag; tap a name to rename it. Back on Log the card
-   lists it.
-9. **Insights (new).** New section **Work & growth** — probably at the very bottom,
-   because your section order is saved; ▲ moves it up. Grey bars = hours worked,
-   green line = practices per day; under it "Worked N days, X h on average ·
-   Practice days: …". Tap a day → jumps to that day's check-in on Log. ⇄ moves
-   either line onto another chart, like the others.
-10. **Sync (new table).** After saving a check-in, the badge top right shows a
-    fresh sync; on your other device (laptop) the same check-in appears after it
-    pulls. Failure: the other device shows an empty card for that day.
+2. **Connect (new, once).** Tap **Requests** → a box "Connect this device (once)" → follow its
+   4 steps (GitHub page → Only select repositories → **health-tracker-requests** → Generate
+   token → copy → paste → **Connect**). The box disappears, and the bottom of the page says
+   "Connected to your private requests folder on GitHub". Failure: a yellow message in the box
+   (it says what's wrong with the key).
+3. **Your 4 December request is still there.** It shows 📨 **Sent, waiting for Claude**, and
+   tapping it shows your text and the screenshot. Top right of the list: "Checked HH:MM · ↻".
+   Failure: "⚠︎ …" instead of "Checked".
+4. **Unchanged.** The sync badge top right, Log, Meals and Insights behave as before. Settings
+   still says **Dropbox connected**: your health data stays there.
+
+### G-16b — check-in hidden, reminder removed (2026-12-13)
+1. **Gone (new).** After **Check for updates → Update**: Log has **no** "Evening check-in"
+   card above Sleep and no 🌙 banner; Settings has no **Growth practices** and no
+   **Evening reminder**; Insights has no **Work & growth** section.
+2. **Unchanged.** Sleep, sliders (Meditation and Breath minutes still there), Supplements,
+   Events and every other Insights chart as before.
+3. If you already added the 21:00 event to a calendar, delete it there — the
+   `evening-checkin.ics` link no longer exists.
 
 ## Open markers
 Codes still awaiting Immanuel. Remove each as it is answered.
+- ✅ **req1** — answered 2026-12-04 via the master: **(b)**, the pickup talks to Dropbox
+  directly → `tools/hta-requests.mjs` (commit `bcd1a76`), prompt adjusted (`2d022ed`).
+- ✅ **host1** — answered 2026-12-13: **(a)** private GitHub repo → built as G-18. This also
+  closes dbx1 (the Mac Dropbox sign-in isn't needed). Comparison: `docs/HOSTING-OPTIONS.md` (local).
+- 🟦 **reqkey1** — create the GitHub key and paste it on the Requests tab (phone checklist 1-3).
+  Link: https://github.com/settings/personal-access-tokens/new?name=Health+Tracker+requests&description=Requests+tab+in+the+Health+Tracker+app&target_name=Leunammih&expires_in=none&contents=write
+- ✅ **pickup1** — answered 2026-12-13: yes, but **twice a day, 13:00 and 19:00** Johannesburg
+  time (he triggers extra checks by hand). Created as cloud task "Health Tracker requests
+  check" `trig_01HapqrcRAiQ79YQrqn1iufe` (Sonnet, both repos, no connectors, puts tested
+  changes live without asking): https://claude.ai/code/routines/trig_01HapqrcRAiQ79YQrqn1iufe
+- 🟦 **pickrun1** — the first test run hasn't happened (my "Run now" from Code was blocked by a
+  permission check). After reqkey1, he presses **Run now** on the task page above; then read
+  its log: can it clone `health-tracker-requests` (if not: add the repo for Claude at
+  https://github.com/settings/installations) and push to `main`?
+- ✅ **phone21** (G-17) — answered 2026-12-04 via the master: request + screenshot reached
+  Dropbox ("I see it", "Seems to work"). His first real request is waiting there.
 - ✅ **dedicated1** — answered 2026-10-30: **(a)**, behaviour travels with the item → built as G-15.
 - 🟦 **dupes1** — delete the duplicate 2026-08-05 chicken soup and one 2026-07-19
   quinoa bowl (Meals tab), and the "No supplements in the last four days" event
@@ -1273,12 +1341,8 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   charts" half of this is now moot on its own — G-9 restricted every event/
   supplement marker to the Illness & gut chart only, so it structurally can't
   appear elsewhere anymore. The underlying duplicate rows are still there.
-- 🟦 **phone20** — phone report on **G-16** (evening check-in, checklist above).
-  Schema v15 (new `growth_checkins` table).
-- 🟦 **cal1** — add the 21:00 reminder to his calendar once: Settings → Evening
-  reminder → button → Add All → Nextcloud calendar (checklist item 7). Or he says
-  `go cal1 nc` and a session creates the recurring event in his Nextcloud calendar
-  via the nextcloud MCP (writes to his account, so only on his word).
+- ✅ **phone20 / cal1 / review16** — answered 2026-12-13: check-in **hidden** (he tracks it
+  in his Daily tracker for now), 21:00 reminder **removed**, no code review. See G-16b.
 - 🟦 **phone19** — phone report on **G-15**. Not answered before G-16 shipped; its
   item 7 ("unchanged") is covered by G-16's item 2.
 - 🔶 **share1** — how to let other people use the app. Plan written 2026-12-03 by
@@ -1287,6 +1351,9 @@ Codes still awaiting Immanuel. Remove each as it is answered.
   setup + one-tap Dropbox on a shared app key, and (c) a separate "stable" build on
   a *different origin*, with (e) capped keys as an option. Nothing built. Waiting on
   his answers to §5 of the plan.
+  2026-12-12: he wants others to use the app, hosting their own data or with him hosting.
+  Recommended: they host (own Dropbox); other people's requests never go into the
+  automatic pickup. Pros and cons in `docs/HOSTING-OPTIONS.md` §2.
 - 🔶 **scripts1** — `scripts/` (the Nextcloud calendar-sync script from hTA 10,
   2026-07-31) has never been committed. Checked 2026-10-31: placeholders only, no
   secrets. The repo is **public**, so committing it publishes it. Commit it, or add
@@ -1439,9 +1506,21 @@ chat → **wait** for the report → fix what came back → next feature. Full v
 `CLAUDE.md` under "Session workflow".
 
 ## Exact next step
-**Waiting on Immanuel's phone report for G-16** (checklist above, marker phone20) and
-on him adding the 21:00 reminder (cal1). G-15 (phone19) and G-10 (phone13) still
-have no direct report.
+**Waiting on Immanuel:** reqkey1 (key on the phone), then pickrun1 (Run now on
+https://claude.ai/code/routines/trig_01HapqrcRAiQ79YQrqn1iufe). Then check that run's log
+(`RemoteTrigger list_runs` / `get_run_log`): clone of both repos, helper, push to `main`. Its
+first real job is his request from 4 December. Otherwise the task runs at 13:00 and 19:00.
+Also open: share1.
+
+Once the task runs, it pushes to `main` by itself: start every local session with
+`git pull --ff-only`.
+
+G-17 (2026-12-04, hTA 17): Requests tab — feature requests / bug reports with screenshots,
+answered in place by a scheduled Claude pickup (not yet created). Details under Done → G-17.
+
+G-16b (2026-12-13): evening check-in hidden behind `CHECKIN_ENABLED = false`
+(`src/lib/features.ts`) — table, data and code kept; the 21:00 calendar reminder was
+deleted outright. G-15 (phone19) and G-10 (phone13) still have no direct report.
 
 G-16 (2026-12-04, hTA 16): evening check-in for hours worked + growth practices,
 above Sleep on Log; 21:00 banner + calendar-alarm reminder; Work & growth in
@@ -1454,10 +1533,10 @@ Possible follow-ups once there are a few weeks of check-ins:
 - A lagged view (work hours on day N vs. energy / soreness on N+1…N+3) for the new
   open question.
 
-Observed 2026-12-04, not diagnosed: the Dropbox `health.db` on the laptop was last
-modified **2026-11-03** (latest track that date) — either the app hasn't been used
-since, or phone → Dropbox sync isn't running. hTA 16's real-data check ran on that
-snapshot. Checklist item 10 will show which.
+Explained 2026-12-04 (hTA 17): the laptop's `~/Dropbox/…/health.db` stops at
+**2026-11-03** because the **Dropbox desktop app on the Mac was quit on 2026-11-04** and
+hasn't run since — the folder is simply stale. It says nothing about phone → Dropbox
+sync. hTA 16's real-data check ran on that stale snapshot.
 
 Nothing else is queued.
 

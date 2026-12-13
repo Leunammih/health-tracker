@@ -2,13 +2,8 @@ import { useState } from 'react'
 import { loadPractices, savePractices, newPractice, type Practice } from '../lib/growth'
 import { labelForTrack } from '../lib/metrics'
 
-// The live address, written out: the calendar event and the steps below are for the
-// phone, where "this page" is the installed app and has no address bar to copy from.
-const APP_URL = 'https://leunammih.github.io/health-tracker/'
-const ICS_URL = `${APP_URL}evening-checkin.ics`
-
-// Two Settings sections for the evening check-in (hTA 16): the editable list of
-// growth practices, and the 21:00 reminder.
+// Settings section for the evening check-in (hTA 16): the editable list of growth
+// practices. (The 21:00 calendar reminder was removed 2026-12-13.)
 export default function GrowthSettings() {
   const [list, setList] = useState<Practice[]>(() => loadPractices())
   const [adding, setAdding] = useState('')
@@ -98,24 +93,6 @@ export default function GrowthSettings() {
           Tap a name to rename it. A practice named like one of your timed metrics (Yoga, Stretching…) logs
           its minutes there too, the way Meditation and Breath do.
         </p>
-      </section>
-
-      <section className="card space-y-3">
-        <div className="label">Evening reminder · 21:00</div>
-        <p className="text-sm text-ink-300">
-          A web app can't send itself a notification at a set time without a server, so the reminder is a
-          daily 21:00 event with an alarm in your own calendar. From 21:00 the Log page also shows an
-          “Evening check-in” banner until today's is saved.
-        </p>
-        <a className="btn-primary w-full" href={ICS_URL} target="_blank" rel="noopener noreferrer">
-          Add 21:00 reminder to my calendar
-        </a>
-        <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-300">
-          <li>Tap the button above. Safari opens and asks to show a calendar event — tap <strong>Add All</strong>.</li>
-          <li>Before confirming, tap <strong>Calendar</strong> and pick your Nextcloud calendar, so it syncs everywhere.</li>
-          <li>At 21:00 the alarm rings. Open <strong>Health Tracker from your Home Screen</strong> — the event's link opens Safari, which keeps its own separate copy of the app's data.</li>
-        </ol>
-        <p className="break-all text-[11px] text-ink-500">If the button does nothing, open this in Safari: {ICS_URL}</p>
       </section>
     </>
   )

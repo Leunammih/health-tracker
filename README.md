@@ -50,7 +50,8 @@ The app pulls the latest `health.db` on open and pushes changes back after you s
 
 - The Anthropic key and Dropbox tokens are stored in the device's `localStorage`.
 - Health data never leaves your device except: the text/photo sent to Anthropic for analysis, and the `health.db` synced to your own Dropbox App folder.
-- Scanning a barcode (Meals tab) sends the scanned barcode number — not health data — to [Open Food Facts](https://world.openfoodfacts.org), a free public product database, to look up label nutrition. This is the app's only other outbound network call besides Anthropic and Dropbox.
+- Scanning a barcode (Meals tab) sends the scanned barcode number — not health data — to [Open Food Facts](https://world.openfoodfacts.org), a free public product database, to look up label nutrition. This is one of the app's few outbound calls besides Anthropic and Dropbox.
+- The **Requests** tab (change requests for the app itself) writes to a separate private GitHub repo, using a token limited to that repo and stored in the device's `localStorage`. Health data never goes there.
 - Export anytime from Settings; the `.db` file opens in any SQLite tool and can be handed to Claude directly.
 
 ## Roadmap

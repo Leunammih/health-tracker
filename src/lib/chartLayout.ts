@@ -13,6 +13,7 @@
 // a chart id that means something else there.
 
 import { getMeta, setMeta } from '../db/queries'
+import { CHECKIN_ENABLED } from './features'
 import { isLowerBetter, kindForTrack, labelForTrack, scaleForTrack } from './metrics'
 
 const KEY = 'chart_assignments'
@@ -52,7 +53,7 @@ export const FX_ILLNESS = 'fx-illness'
 export const FX_GROWTH = 'fx-growth'
 export const FIXED_HOSTS: { key: string; label: string }[] = [
   { key: FX_WELLBEING, label: 'Wellbeing & sleep' },
-  { key: FX_GROWTH, label: 'Work & growth' },
+  ...(CHECKIN_ENABLED ? [{ key: FX_GROWTH, label: 'Work & growth' }] : []),
   { key: FX_ILLNESS, label: 'Illness & gut' },
 ]
 export const isFixedHost = (key: string) => key === FX_WELLBEING || key === FX_ILLNESS || key === FX_GROWTH

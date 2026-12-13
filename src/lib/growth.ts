@@ -19,6 +19,7 @@
 import { getMeta, setMeta, growthCheckinOn, growthCheckinsSince, writeGrowthCheckin, trackValueOn, upsertTrackValue } from '../db/queries'
 import { allTrackDefs, categoryForDef, defForName, canonicalTrackName } from './metrics'
 import { todayISO, daysAgoISO } from './dates'
+import { CHECKIN_ENABLED } from './features'
 
 const KEY = 'growth_practices'
 
@@ -167,6 +168,7 @@ export const LATE_UNTIL_HOUR = 4
 export type PromptState = { kind: 'none' } | { kind: 'evening'; date: string } | { kind: 'late'; date: string }
 
 export function promptState(now: Date = new Date()): PromptState {
+  if (!CHECKIN_ENABLED) return { kind: 'none' }
   const h = now.getHours()
   if (h >= PROMPT_HOUR) {
     const today = todayISO()
