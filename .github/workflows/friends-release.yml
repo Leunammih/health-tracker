@@ -1,0 +1,85 @@
+name: Release the friends' build
+
+# Friends never get what is pushed to main. They get a build only when Immanuel
+# publishes a release whose tag starts with "friends-v" (e.g. friends-v1), or
+# runs this workflow by hand for an existing tag. The live deploy of main
+# (deploy.yml → leunammih.github.io/health-tracker) is not touched by this.
+#
+# It lives on a DIFFERENT web origin (another GitHub account's Pages site), so
+# its browser storage can never mix with Immanuel's own app. One-time setup and
+# the release routine: docs/FRIENDS-RELEASE.md.
+
+on:
+  release:
+    types: [published]
+  push:
+    tags: ['friends-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to publish to friends (e.g. friends-v1)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: friends-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # A release on any other tag (or a push of any other tag) is not for friends.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.release.tag_name || github.ref_name, 'friends-v')
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+    steps:
+      - name: Check the one-time setup is done
+        env:
+          PAGES_REPO: ${{ vars.FRIENDS_PAGES_REPO }}
+          DROPBOX_KEY: ${{ vars.FRIENDS_DROPBOX_APP_KEY }}
+          HAS_TOKEN: ${{ secrets.FRIENDS_DEPLOY_TOKEN != '' }}
+        run: |
+          missing=""
+          [ -n "$PAGES_REPO" ] || missing="$missing variable FRIENDS_PAGES_REPO;"
+          [ "$HAS_TOKEN" = "true" ] || missing="$missing secret FRIENDS_DEPLOY_TOKEN;"
+          if [ -n "$missing" ]; then
+            echo "::error::Friends' release is not set up yet — missing:$missing See docs/FRIENDS-RELEASE.md."
+            exit 1
+          fi
+          [ -n "$DROPBOX_KEY" ] || echo "::warning::FRIENDS_DROPBOX_APP_KEY is not set — friends will see the manual Dropbox setup instead of one-tap Connect."
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build (friends' edition)
+        run: npm run build
+        env:
+          VITE_EDITION: friends
+          VITE_DROPBOX_APP_KEY: ${{ vars.FRIENDS_DROPBOX_APP_KEY }}
+          # '/' for an <account>.github.io repo; '/<repo>/' for any other repo name.
+          VITE_BASE: ${{ vars.FRIENDS_BASE || '/' }}
+
+      - name: Publish to the friends' site
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.FRIENDS_DEPLOY_TOKEN }}
+          external_repository: ${{ vars.FRIENDS_PAGES_REPO }}
+          publish_branch: gh-pages
+          publish_dir: ./dist
+          force_orphan: true
+          user_name: 'github-actions[bot]'
+          user_email: 'github-actions[bot]@users.noreply.github.com'
+          full_commit_message: 'Friends release ${{ env.TAG }}'

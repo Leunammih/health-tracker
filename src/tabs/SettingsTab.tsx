@@ -9,6 +9,10 @@ import { downloadDbFile, downloadJson, downloadCsvBundle, copyAllJson, importDbF
 import { loadGoals, saveGoals, type Goals } from '../lib/goals'
 import GrowthSettings from '../components/GrowthSettings'
 import { buildId, checkForUpdate, hasServiceWorker, applyUpdate, type CheckResult } from '../lib/appUpdate'
+import { testKey } from '../ai/anthropic'
+import { IS_FRIENDS, HAS_SHARED_DROPBOX, SHARED_DROPBOX_APP_KEY } from '../lib/edition'
+
+const CONSOLE_URL = 'https://platform.claude.com/'
 
 function fmtBytes(n: number): string {
   if (n < 1024) return `${n} B`
@@ -27,6 +31,8 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
   const [test, setTest] = useState<string | null>(null)
   const [testing, setTesting] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [keyTest, setKeyTest] = useState<{ ok: boolean; message: string } | null>(null)
+  const [keyTesting, setKeyTesting] = useState(false)
   const [importMsg, setImportMsg] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -88,6 +94,15 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
     setTesting(false)
   }
 
+  async function runKeyTest() {
+    setKeyTesting(true)
+    setKeyTest(null)
+    const r = await testKey(s.anthropicKey, s.model)
+    setKeyTest(r)
+    setKeyTesting(false)
+    if (r.ok) persist() // a key that works is a key worth keeping — no second button press
+  }
+
   // ---- App version / updates ----
   const [checking, setChecking] = useState(false)
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null)
@@ -102,13 +117,24 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
     }
   }
 
+  // Friends' build: the shared app key is built in, so Connect needs no console
+  // steps. A key typed under "Use my own Dropbox app" still wins over it.
+  const [ownDropboxApp, setOwnDropboxApp] = useState(
+    () => !!s.dropboxAppKey && s.dropboxAppKey !== SHARED_DROPBOX_APP_KEY,
+  )
+  const oneTapDropbox = HAS_SHARED_DROPBOX && !ownDropboxApp
+
   async function connectDropbox() {
-    if (!s.dropboxAppKey.trim()) {
+    const appKey = oneTapDropbox ? SHARED_DROPBOX_APP_KEY : s.dropboxAppKey.trim()
+    if (!appKey) {
       setTest('Enter your Dropbox app key first.')
       return
     }
-    saveSettings(s) // persist app key so it survives the OAuth redirect
-    await beginAuth(s.dropboxAppKey.trim()) // redirects away
+    // Persist the key actually used, so the redirect back (and every token
+    // refresh after it) talks to the same Dropbox app.
+    const next = { ...s, dropboxAppKey: appKey }
+    saveSettings(next)
+    await beginAuth(appKey) // redirects away
   }
 
   function disconnectDropbox() {
@@ -140,6 +166,33 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
 
       <section className="card space-y-3">
         <div className="label">Claude API</div>
+        {!s.anthropicKey && (
+          <div className="space-y-2">
+            <p className="text-sm text-ink-300">
+              {IS_FRIENDS ? 'Optional. ' : ''}A Claude key turns on the AI features: sorting your dictated
+              diary, estimating a meal from a photo, and the Patterns tab. Everything else works without
+              one. You pay Anthropic directly for what you use — usually a few dollars a month, and less
+              with the cheaper model below.
+            </p>
+            <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-400">
+              <li>
+                Open the{' '}
+                <a className="text-brand-500 underline" href={CONSOLE_URL} target="_blank" rel="noreferrer">
+                  Claude Console
+                </a>{' '}
+                and sign up (or log in).
+              </li>
+              <li>
+                Under <strong>Billing</strong>, add a little prepaid credit. Tip: set a monthly{' '}
+                <strong>spend limit</strong> there too, so it can never surprise you.
+              </li>
+              <li>
+                Under <strong>API keys</strong>, press <strong>Create key</strong>, copy it, and paste it
+                below. Then press <strong>Test key</strong>.
+              </li>
+            </ol>
+          </div>
+        )}
         <div>
           <label className="label">Anthropic API key</label>
           <input
@@ -147,19 +200,33 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
             className="field"
             placeholder="sk-ant-…"
             value={s.anthropicKey}
-            onChange={(e) => set('anthropicKey', e.target.value.trim())}
+            onChange={(e) => {
+              set('anthropicKey', e.target.value.trim())
+              setKeyTest(null)
+            }}
             autoComplete="off"
           />
-          <p className="mt-1 text-xs text-ink-400">Stored only on this device.</p>
+          <p className="mt-1 text-xs text-ink-400">
+            Stored only on this device, and sent only to Anthropic.
+          </p>
         </div>
         <div>
           <label className="label">Model</label>
           <select className="field" value={s.model} onChange={(e) => set('model', e.target.value)}>
             <option value="claude-sonnet-5">Claude Sonnet 5 (fast, cheaper — recommended)</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5 (cheapest — about 20× less)</option>
             <option value="claude-opus-4-8">Claude Opus 4.8 (most capable)</option>
-            <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (cheapest)</option>
+            <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (older)</option>
           </select>
         </div>
+        {s.anthropicKey && (
+          <button className="btn-ghost w-full" disabled={keyTesting} onClick={() => void runKeyTest()}>
+            {keyTesting ? 'Testing…' : 'Test key'}
+          </button>
+        )}
+        {keyTest && (
+          <p className={keyTest.ok ? 'text-xs text-brand-300' : 'warn-box'}>{keyTest.message}</p>
+        )}
       </section>
 
       <section className="card space-y-3">
@@ -184,38 +251,64 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
           </>
         ) : (
           <>
-            <p className="text-sm text-ink-300">
-              Sync your data across devices via Dropbox. One-time setup:
-            </p>
-            <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-400">
-              <li>
-                Go to the Dropbox <strong>App Console</strong> → Create app → “Scoped access” → “App
-                folder” → name it (e.g. HealthTracker).
-              </li>
-              <li>
-                Under <strong>Permissions</strong>, enable <code>files.content.write</code> and{' '}
-                <code>files.content.read</code>; save.
-              </li>
-              <li>
-                Under <strong>Settings</strong>, add this exact <strong>Redirect URI</strong>:{' '}
-                <code className="break-all">{window.location.origin + window.location.pathname}</code>
-              </li>
-              <li>Copy the <strong>App key</strong> and paste it below, then Connect.</li>
-            </ol>
-            <div>
-              <label className="label">Dropbox app key</label>
-              <input
-                className="field"
-                placeholder="e.g. a1b2c3d4e5f6g7h"
-                value={s.dropboxAppKey}
-                onChange={(e) => set('dropboxAppKey', e.target.value.trim())}
-                autoComplete="off"
-              />
-            </div>
+            {oneTapDropbox ? (
+              <>
+                <p className="text-sm text-ink-300">
+                  Back up your data to your own Dropbox and keep it in step across your devices. Press
+                  Connect, sign in to Dropbox, and press <strong>Allow</strong>.
+                </p>
+                <p className="text-xs text-ink-400">
+                  The app only gets its own folder (<code>Apps/…</code>) in your Dropbox — it can't see
+                  anything else there, and nobody else can see what's in it.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-ink-300">
+                  Sync your data across devices via Dropbox. One-time setup:
+                </p>
+                <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-400">
+                  <li>
+                    Go to the Dropbox <strong>App Console</strong> → Create app → “Scoped access” → “App
+                    folder” → name it (e.g. HealthTracker).
+                  </li>
+                  <li>
+                    Under <strong>Permissions</strong>, enable <code>files.content.write</code> and{' '}
+                    <code>files.content.read</code>; save.
+                  </li>
+                  <li>
+                    Under <strong>Settings</strong>, add this exact <strong>Redirect URI</strong>:{' '}
+                    <code className="break-all">{window.location.origin + window.location.pathname}</code>
+                  </li>
+                  <li>Copy the <strong>App key</strong> and paste it below, then Connect.</li>
+                </ol>
+                <div>
+                  <label className="label">Dropbox app key</label>
+                  <input
+                    className="field"
+                    placeholder="e.g. a1b2c3d4e5f6g7h"
+                    value={s.dropboxAppKey}
+                    onChange={(e) => set('dropboxAppKey', e.target.value.trim())}
+                    autoComplete="off"
+                  />
+                </div>
+              </>
+            )}
             <button className="btn-primary w-full" onClick={() => void connectDropbox()}>
               Connect Dropbox
             </button>
             {test && <p className="text-xs text-ink-300">{test}</p>}
+            {HAS_SHARED_DROPBOX && (
+              <button
+                className="w-full text-center text-xs text-ink-400 underline"
+                onClick={() => {
+                  if (!ownDropboxApp && s.dropboxAppKey === SHARED_DROPBOX_APP_KEY) set('dropboxAppKey', '')
+                  setOwnDropboxApp((v) => !v)
+                }}
+              >
+                {ownDropboxApp ? 'Use the built-in Dropbox connection instead' : 'Advanced: use my own Dropbox app'}
+              </button>
+            )}
           </>
         )}
       </section>
@@ -339,6 +432,7 @@ export default function SettingsTab({ onSaved }: { onSaved: () => void }) {
         </p>
         <div className="flex flex-wrap gap-2 text-xs text-ink-300">
           <span className="chip">Build: {buildId()}</span>
+          {IS_FRIENDS && <span className="chip">Friends' edition</span>}
         </div>
         <button className="btn-ghost w-full" disabled={checking} onClick={() => void runUpdateCheck()}>
           {checking ? 'Checking…' : 'Check for updates'}

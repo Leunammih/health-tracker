@@ -259,3 +259,40 @@ export async function interpret(dataJson: string, period: string): Promise<{ pat
     model: usedModel,
   }
 }
+
+// ---- Key check (Settings → "Test key") ----
+
+// One tiny request (a single output token, well under a tenth of a cent) to tell a
+// new user, in plain words, whether the key they pasted will actually work.
+export async function testKey(apiKey: string, modelId: string): Promise<{ ok: boolean; message: string }> {
+  const key = apiKey.trim()
+  if (!key) return { ok: false, message: 'Paste a key first.' }
+  if (!key.startsWith('sk-ant-')) {
+    return { ok: false, message: 'That doesn’t look like a Claude key — they start with “sk-ant-”.' }
+  }
+  try {
+    const c = new Anthropic({
+      apiKey: key,
+      dangerouslyAllowBrowser: true,
+      defaultHeaders: { 'anthropic-dangerous-direct-browser-access': 'true' },
+    })
+    await c.messages.create({
+      model: modelId || 'claude-sonnet-5',
+      max_tokens: 1,
+      messages: [{ role: 'user', content: 'Hi' }],
+    })
+    return { ok: true, message: 'Works ✓ — the AI features are ready.' }
+  } catch (e) {
+    const status = (e as { status?: number }).status
+    const text = e instanceof Error ? e.message : String(e)
+    if (status === 401) return { ok: false, message: 'Claude didn’t recognise this key. Copy it again from the Console — the whole thing.' }
+    if (status === 403) return { ok: false, message: 'This key isn’t allowed to make requests. Check it hasn’t been disabled in the Console.' }
+    if (/credit balance|billing/i.test(text)) {
+      return { ok: false, message: 'The key is fine, but the account has no credit yet. Add credit under Billing in the Console, then test again.' }
+    }
+    if (status === 404) return { ok: false, message: 'The key works, but this model isn’t available to it. Pick another model above.' }
+    if (status === 429) return { ok: true, message: 'The key works (Claude is busy right now — try the AI features in a minute).' }
+    if (status === undefined) return { ok: false, message: 'Couldn’t reach Claude — check your internet connection.' }
+    return { ok: false, message: `Claude answered with an error (${status}): ${text}` }
+  }
+}
