@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { IS_FRIENDS } from './lib/edition'
 import { initDb } from './db/sqlite'
 import { startSync, pullIfNewer } from './sync/manager'
 import { completeAuthFromRedirect } from './sync/dropbox'
@@ -113,7 +114,9 @@ export default function App() {
           >
             <span className="shrink-0 text-brand-500">✦</span>
             <span>
-              Add your Anthropic API key in Settings to enable AI features.{' '}
+              {IS_FRIENDS
+                ? 'Optional: add a Claude key in Settings to turn on the AI features (diary sorting, meal photos, Patterns).'
+                : 'Add your Anthropic API key in Settings to enable AI features.'}{' '}
               <span className="text-brand-500">Open Settings →</span>
             </span>
           </button>

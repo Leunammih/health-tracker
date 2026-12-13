@@ -18,6 +18,10 @@ function buildId(): string {
 // Base path: '/' locally, '/<repo>/' on GitHub Pages (set VITE_BASE in the deploy workflow).
 const base = process.env.VITE_BASE ?? '/'
 
+// The friends' release build (docs/FRIENDS-RELEASE.md) gets its own Home Screen
+// name, so on a phone that has both installed the two icons can't be confused.
+const friends = process.env.VITE_EDITION === 'friends'
+
 export default defineConfig({
   base,
   define: {
@@ -25,6 +29,12 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // iOS names a Home Screen icon from this meta tag, not from the manifest.
+    {
+      name: 'edition-home-screen-title',
+      transformIndexHtml: (html: string) =>
+        friends ? html.replace('name="apple-mobile-web-app-title" content="Health"', 'name="apple-mobile-web-app-title" content="hTA"') : html,
+    },
     VitePWA({
       // 'prompt', not 'autoUpdate': a health log holds unsaved slider positions and
       // a half-written dictation, and a worker that reloads the page the moment a
@@ -33,8 +43,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Health Tracker',
-        short_name: 'Health',
+        name: friends ? 'hTA Health Tracker' : 'Health Tracker',
+        short_name: friends ? 'hTA' : 'Health',
         description: 'Personal health, gut, infection and nutrition tracker',
         theme_color: '#f4eedf',
         background_color: '#f4eedf',

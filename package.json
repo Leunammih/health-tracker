@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "build:friends": "VITE_EDITION=friends vite build",
+    "dev:friends": "VITE_EDITION=friends vite"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",

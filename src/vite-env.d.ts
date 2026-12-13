@@ -14,3 +14,10 @@ declare module 'zxing-wasm/reader/zxing_reader.wasm?url' {
   const url: string
   export default url
 }
+
+interface ImportMetaEnv {
+  // 'friends' for the friends' release build; unset for Immanuel's own deploy.
+  readonly VITE_EDITION?: string
+  // Public App key of the shared friends' Dropbox app (PKCE, no secret).
+  readonly VITE_DROPBOX_APP_KEY?: string
+}
